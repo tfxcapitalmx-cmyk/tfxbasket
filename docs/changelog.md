@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-29 — Guía para el socio y servidor local en el repositorio
+- `docs/guia-socio.md`: propósito, módulos, arquitectura, procesos automáticos, cuentas, historia completa del proyecto, forma de trabajar entre dos con Claude Code, mantenimiento manual, riesgos y glosario.
+- `CLAUDE.md`: sección Equipo (dos propietarios con su propio Claude Code; `git pull` antes de empezar; qué archivos de `data/` se editan a mano) y la aprobación de `main` por uno de los propietarios.
+- `scripts/dev/serve.mjs` (servidor local sin dependencias) y `.claude/launch.json` (vista previa «terminal-local»): antes vivían fuera del repositorio.
+- `docs/architecture.md` y `docs/roadmap.md` al día con Reportes, TV y la experiencia de uso.
+
 ## 2026-11-14 — Sin fuentes a la vista y descripciones de Mercado tras "¿Cómo funciona?"
 - **Se quitó de la interfaz toda mención de dónde salen los datos**: el pie de página (lista de fuentes y "Datos con licencia de sus fuentes"), los sellos de cada módulo y sus descripciones emergentes, y los textos que nombraban Investing.com, Yahoo Finance, FRED o la CFTC. El sello ahora dice solo **"Terminal conectada"** (con la fecha del dato en su descripción emergente). Se conservan, sin nombrar fuentes, los avisos operativos: "Sin actualizar · hace N días" y "N insumos atrasados" (regla permanente: un dato desactualizado se marca). Las fuentes siguen documentadas en `docs/data-sources.md`.
 - **Mercado → descripciones ocultas.** En DoR, Carry, Volatilidad y Estacionalidad, todo texto explicativo (`.cap`, `.note`, las incidencias de datos) se oculta con CSS y se reúne en una caja tras el botón **"¿Cómo funciona?"** junto al título (`howInit` / `howRefresh` en `app.js`). La caja se arma con las descripciones de lo que está en pantalla (pestaña y vista activas) y sus copias no llevan `id`. Un elemento con `data-keep` sigue visible (la lectura de fase de DoR y el resultado de cargar archivos). Posicionamiento ya tenía sus botones; ahora todos dicen "¿Cómo funciona?" y la guía de uso del gráfico (arrastrar, zoom, fijar lectura) pasó a su caja.

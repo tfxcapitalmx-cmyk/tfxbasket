@@ -11,7 +11,8 @@ index.html ──fetch──> data/snapshot.json  (D.snap de los módulos manual
            ──fetch──> data/macro.json     (puntaje macro FRED + manual, automático diario → se superpone a D.snap)
            ──fetch──> data/vol.json, data/seas.json (Volatilidad y Estacionalidad, automático diario)
            ──fetch──> data/mkt-live.json (velas diarias de Yahoo tras el histórico; opcional)
-           ──luego──> assets/app.js       (render de los 12 módulos, Chart.js)
+           ──fetch──> data/carry.json, charts.json, calendar.json, nowcast.json, reports.json, tv.json, tv-config.json
+           ──luego──> assets/app.js       (render de los 14 módulos, Chart.js)
 ```
 
 - `app.js` usa `D` y `MKT_ENC` como globales; `index.html` los asigna en `window` antes de cargarlo.
@@ -33,7 +34,8 @@ index.html ──fetch──> data/snapshot.json  (D.snap de los módulos manual
 | vol | `snap.vol` |
 | estacional | `snap.seas` |
 | graficos | `snap.charts`, `series` |
-| tv | configuración local (YouTube) |
+| reportes | `data/reports.json` + archivos de `reports/` (leídos del repo) |
+| tv | `data/tv-config.json` (canales fijos, los edita el administrador) + `data/tv.json` (video en vivo, automático) |
 
 ## Objetivo (Etapa 2)
 GitHub Actions programado → scripts de ingesta por fuente → validación → JSON por módulo en `data/` → commit → la página lee el JSON nuevo desde el repo (sin deploy). El historial de git sirve como registro de vintages y rollback. Ver `docs/roadmap.md`.

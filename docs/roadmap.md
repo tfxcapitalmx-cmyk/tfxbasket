@@ -25,6 +25,13 @@ Aceptación: el sitio publicado desde el repo se ve igual que hoy.
 
 Aceptación: 7 días sin intervención manual en las fuentes automatizadas.
 
+## Experiencia de uso (2026-11-12 a 2026-11-14)
+- [x] Portada «Hoy», menú por grupos y modo Simple/Pro.
+- [x] Rediseño con la marca TFX, motion e interacción; buscador Ctrl + K; gráficos con zoom, lectura fijada y ventana ampliada.
+- [x] Reportes (biblioteca con clasificación automática), TV (12 canales fijos con notas y contexto) y gráfico de TradingView.
+- [x] Sin fuentes a la vista; descripciones de Mercado tras «¿Cómo funciona?»; interfaz al 85 %.
+- [ ] Llevar colores ámbar/azul y glosario a todos los módulos.
+
 ## Etapa 3 — Macro Intelligence Engine
 Llevar nowcast/proyecciones al pipeline; capa de interpretación; reglas metodológicas de escenarios definidas con el propietario antes de programar.
 

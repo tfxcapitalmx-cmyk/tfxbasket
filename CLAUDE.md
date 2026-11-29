@@ -2,12 +2,17 @@
 
 Terminal de inteligencia macro de TFX Academy (FX, EE.UU. primero). Es de uso propio y no se comercializará (decisión del propietario, 2026-11-11): se pueden usar fuentes no oficiales o con licencia para uso personal.
 
+## Equipo
+- La desarrollan el propietario y su socio, cada uno con su propio Claude Code sobre este mismo repositorio. Guía de incorporación, historia y forma de trabajo: `docs/guia-socio.md`.
+- Antes de empezar cualquier cambio: `git checkout main` y `git pull` (los procesos automáticos suben datos a `main` varias veces al día), y luego una rama nueva.
+- No editar a mano los JSON automáticos de `data/`; solo `manual.json` y `tv-config.json`. No trabajar los dos sobre el mismo módulo a la vez (`assets/app.js` y `assets/app.css` concentran casi todo).
+
 ## Reglas permanentes
-- Idioma del producto y de la comunicación con el propietario: español. Propuestas con el formato Problema / Diagnóstico / Solución / Justificación / Impacto / Costo / Riesgos / Plan.
+- Idioma del producto y de la comunicación con el equipo: español. Propuestas con el formato Problema / Diagnóstico / Solución / Justificación / Impacto / Costo / Riesgos / Plan.
 - Producción = https://tfxmacrointelligence.pages.dev (Cloudflare Pages, plan gratuito; desde 2026-11-12), conectada a `main` del repo. Configuración en `docs/architecture.md` → Hosting. Los commits que solo tocan `data/` no se construyen (build watch paths); la página lee `data/` directamente del repo (raw.githubusercontent.com, `main`) y usa la copia publicada como respaldo. En localhost o con `?datos=local` lee solo la copia local. Netlify (tfxmacrointelligence / tfxterminal .netlify.app) quedó congelado con `netlify.toml` → `ignore = "exit 0"`: no borrar ese archivo mientras los sitios sigan conectados al repo. No contratar planes de pago sin autorización.
 - La interfaz no muestra de dónde salen los datos (decisión del propietario, 2026-11-14): ni nombres de fuentes en pie de página, sellos o textos. El sello dice "Terminal conectada"; los avisos de dato atrasado se conservan sin nombrar la fuente. En Mercado, las descripciones van tras el botón "¿Cómo funciona?" (`.cap` / `.note`; usar `data-keep` para lo que deba seguir visible).
 - La interfaz se dibuja al 85 % con CSS zoom (`--ui` en `app.css`, solo > 680 px). Cualquier código nuevo que convierta la posición del ratón en una longitud CSS dentro de la página debe dividir por `UIZ`; los gráficos nuevos no requieren nada (Chart.js está parchado en `chartResizeFix` y en el plugin `tfxfx`).
-- Trabajar en ramas; `main` solo con aprobación. El proyecto anterior del repo quedó en la etiqueta `archivo-tfxbasket`.
+- Trabajar en ramas; `main` solo con la aprobación expresa de uno de los propietarios (quién aprueba qué lo acuerdan entre ellos: `docs/guia-socio.md` → 6.5). El proyecto anterior del repo quedó en la etiqueta `archivo-tfxbasket`.
 - Nunca inventar datos. Si una fuente falla se conserva el último valor válido y se marca como desactualizado.
 - Separar siempre Actual / Previous / Revised / Consensus / Forecast.
 - Secretos (FRED_API_KEY, etc.) solo como secretos de GitHub o variables de Cloudflare, nunca en el repo ni en el frontend.
@@ -39,9 +44,9 @@ Terminal de inteligencia macro de TFX Academy (FX, EE.UU. primero). Es de uso pr
 - Scripts de datos en JavaScript (Node 20 en Actions). `core.mjs` es puro y se prueba importándolo en el navegador contra el servidor local.
 
 ## Fuentes manuales del propietario
-- Libro A.E.: `C:\Users\Gus-a\OneDrive\Documentos\Proyectos\TFX Capital\Excel Trading\United States Macro\Endogenous\AE EE.UU. 2026 Q4.xlsx` (hojas: DATA, Sources, US Endo' Historical, US Indicators, Cycles, GDP, CPI All, Core CPI, PPI All, Core PPI, NFP, IR, PMI, NMI, M2, Permits, UMCSI, T10%, Govt, CBBS). Sin conexiones externas.
+- Libro A.E. (solo en la PC del propietario): `C:\Users\Gus-a\OneDrive\Documentos\Proyectos\TFX Capital\Excel Trading\United States Macro\Endogenous\AE EE.UU. 2026 Q4.xlsx` (hojas: DATA, Sources, US Endo' Historical, US Indicators, Cycles, GDP, CPI All, Core CPI, PPI All, Core PPI, NFP, IR, PMI, NMI, M2, Permits, UMCSI, T10%, Govt, CBBS). Sin conexiones externas.
 - Los modelos del nowcast se reconstruyeron en `scripts/nowcast/` (2026-11-11); reglas en `docs/decisions.md`.
 - `docs/` — arquitectura, fuentes, roadmap, decisiones y changelog. Actualizar `docs/changelog.md` en cada cambio relevante.
 
 ## Verificar un cambio
-Servir la carpeta con cualquier servidor estático (no funciona con `file://` porque usa `fetch`) y comprobar que los 14 módulos del menú renderizan sin errores de consola.
+Servir la carpeta con `node scripts/dev/serve.mjs` (http://localhost:8765; en la app de escritorio, la vista previa «terminal-local» de `.claude/launch.json`); no funciona con `file://` porque usa `fetch`. Comprobar que los 14 módulos del menú renderizan sin errores de consola.
