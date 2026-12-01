@@ -131,6 +131,7 @@ FRED (Reserva Federal de St. Louis) para casi todo lo macro, CFTC para el COT, B
 | 15 al 29-nov-2026 | Operación automática diaria (los commits «datos: …» de los procesos). Se subió el primer reporte a la biblioteca. |
 | 29-nov-2026 | [PR 16](https://github.com/tfxcapitalmx-cmyk/tfxbasket/pull/16): esta guía, `CLAUDE.md` preparado para trabajar entre dos y el servidor local dentro del repositorio. |
 | 1-dic-2026 | [PR 17](https://github.com/tfxcapitalmx-cmyk/tfxbasket/pull/17): gráfico **Largo / corto** de Posicionamiento rediseñado (separación entre barras, degradado, promedio de 4 semanas, recuadro en la semana actual y animación). Se recuperan el verde y el rojo del **tema claro**, que faltaban desde el 13-nov por un fragmento suelto de CSS; `scripts/dev/check-css.mjs` lo detecta antes de publicar. |
+| 1-dic-2026 | [PR 18](https://github.com/tfxcapitalmx-cmyk/tfxbasket/pull/18): **oro y plata** (XAUUSD y XAGUSD) en Posicionamiento, con el COT del informe desagregado de la CFTC (categoría Managed Money) y el mismo historial que las divisas. |
 
 El detalle de cada cambio está en `docs/changelog.md` y el porqué de cada decisión en `docs/decisions.md`. En GitHub, la pestaña *Pull requests* (filtro *Closed*) muestra cada entrega con su descripción y sus pruebas.
 
