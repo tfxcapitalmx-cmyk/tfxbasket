@@ -871,6 +871,36 @@ const PO50={id:'po50',afterDatasetsDraw(c){const y=c.scales.y,a=c.chartArea;if(!
   const py=y.getPixelForValue(50),x=c.ctx;x.save();x.beginPath();x.setLineDash([5,4]);x.lineWidth=1.2;
   x.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()||'#888';
   x.globalAlpha=.75;x.moveTo(a.left,py);x.lineTo(a.right,py);x.stroke();x.restore();}};
+// Long/short chart design: colour with alpha, vertical gradients, glowing trend line and a frame on the latest week.
+const poA=(c,a)=>{c=String(c||'').trim();
+  if(c[0]==='#'){let h=c.slice(1);if(h.length===3)h=h.split('').map(x=>x+x).join('');const n=parseInt(h.slice(0,6),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
+  const m=c.match(/[\d.]+/g);return m&&m.length>=3?`rgba(${m[0]},${m[1]},${m[2]},${a})`:c;};
+// Mix a colour with white (t>0) or black (t<0).
+const poMix=(c,t)=>{const m=poA(c,1).match(/[\d.]+/g);if(!m)return c;const k=Math.abs(t),e=t>0?255:0;return `rgb(${m.slice(0,3).map(v=>Math.round(+v+(e-+v)*k)).join(',')})`;};
+// Gradient over the plot area, strongest around the middle where the long/short boundary lives and fading to the edges,
+// so the eye lands on the boundary instead of on two walls of colour. Cached per chart and plot height.
+function poGrad(kind,col){
+  return ctx=>{const ch=ctx.chart,A=ch.chartArea;if(!A)return col;
+    const key=kind+'|'+Math.round(A.top)+'|'+Math.round(A.bottom)+'|'+col;ch.$pg=ch.$pg||{};
+    if(!ch.$pg[key]){const gr=ch.ctx.createLinearGradient(0,A.bottom,0,A.top);
+      if(kind==='L'){gr.addColorStop(0,poA(col,.2));gr.addColorStop(.42,poA(col,.74));gr.addColorStop(.72,poA(col,.95));gr.addColorStop(1,poA(col,1));}
+      else{gr.addColorStop(0,poA(col,1));gr.addColorStop(.28,poA(col,.95));gr.addColorStop(.58,poA(col,.74));gr.addColorStop(1,poA(col,.2));}
+      ch.$pg[key]=gr;}
+    return ch.$pg[key];};
+}
+const POLS={id:'pols',
+  beforeDatasetDraw(c,a){if(a.meta.type!=='line')return;const x=c.ctx;x.save();x.shadowColor=poA(css('--gold'),.6);x.shadowBlur=12;},
+  afterDatasetDraw(c,a){if(a.meta.type==='line')c.ctx.restore();},
+  afterDatasetsDraw(c){
+    if(!c.isDatasetVisible(0)||!c.isDatasetVisible(1))return;
+    const m0=c.getDatasetMeta(0),m1=c.getDatasetMeta(1),A=c.chartArea,n=m0.data.length;if(!A||!n)return;
+    const a=m0.data[n-1],b=m1.data[n-1];if(!a||!b)return;
+    const w=a.width,x0=a.x-w/2-3,x1=a.x+w/2+3,top=Math.min(a.y,b.y)-3,bot=a.base+3;if(x1<A.left||x0>A.right)return;
+    const x=c.ctx,gold=css('--gold');x.save();
+    x.beginPath();x.rect(A.left-4,A.top-6,A.right-A.left+8,A.bottom-A.top+12);x.clip();
+    x.strokeStyle=gold;x.lineWidth=1.5;x.shadowColor=gold;x.shadowBlur=getComputedStyle(document.documentElement).colorScheme==='dark'?10:4;x.beginPath();
+    if(x.roundRect)x.roundRect(x0,top,x1-x0,bot-top,4);else x.rect(x0,top,x1-x0,bot-top);
+    x.stroke();x.restore();}};
 const poK=n=>Math.abs(n)>=1000?(n/1000).toFixed(1)+'K':String(n);
 const poSg=n=>(n>0?'+':n<0?'−':'')+poK(Math.abs(n));
 function poPairs(){
@@ -1078,13 +1108,29 @@ function renderPos(){
     case 'ls':{
       ccOpts();
       const k=Math.min(kW,X.d.length),i0=X.d.length-k,sl=X.shL.slice(i0);
+      // 4-week average taken from the full history, so the trend line starts complete at the left edge too.
+      const ma=sl.map((_,j)=>{const t=i0+j;if(t<3)return null;let s=0;for(let q=0;q<4;q++)s+=X.shL[t-q];return +(s/4).toFixed(2);});
+      // Gap between bars sized to the room each bar gets: no gap once bars are only a few pixels wide.
+      const per=(($('poCv').parentNode.clientWidth||900)-60)/Math.max(1,k),bp=per>=12?.72:per>=7?.8:per>=4?.88:1,rad=per>=7?4:per>=4?2:0;
+      const gold=css('--gold'),solid=lb=>lb==='Largo'?g:lb==='Corto'?l:gold,dark=getComputedStyle(document.documentElement).colorScheme==='dark';
       T=`Largos vs cortos · ${cc}`;Sb=`${X.name} · ${wlab} · hoy ${X.now.shL.toFixed(0)}% largo`;
-      I=`<p>Cada barra suma 100%: <b>verde</b> = % de contratos largos, <b>rojo</b> = cortos. La línea punteada marca el 50%.</p>`
-        +`<p>Mientras más lejos del 50%, más cargado está un lado.</p>`;
+      I=`<p>Cada barra es una semana y suma 100%: <b>verde</b> = % de contratos largos, <b>rojo</b> = cortos. La línea punteada marca el 50%.</p>`
+        +`<p>La <b>línea dorada</b> es el promedio de 4 semanas (la tendencia) y el <b>recuadro dorado</b> marca la última semana. Mientras más lejos del 50%, más cargado está un lado.</p>`;
+      const anim=CHA?{duration:700,easing:'easeOutQuart',
+        delay:c=>c.type==='data'&&c.mode==='default'?Math.round(c.dataIndex*Math.min(16,620/Math.max(1,k)))+c.datasetIndex*140:0}:false;
       cfg={type:'bar',data:{labels:X.d.slice(i0).map(poFmtD),datasets:[
-        {label:'Largo',data:sl,backgroundColor:g,borderWidth:0,stack:'a',barPercentage:1,categoryPercentage:1},
-        {label:'Corto',data:sl.map(v=>+(100-v).toFixed(2)),backgroundColor:l,borderWidth:0,stack:'a',barPercentage:1,categoryPercentage:1}]},
-        plugins:[PO50],options:opt({plugins:{tooltip:{callbacks:{label:i=>`${i.dataset.label}: ${i.raw.toFixed(1)}%`}}},
+        {label:'Largo',data:sl,stack:'a',order:1,backgroundColor:poGrad('L',g),hoverBackgroundColor:g,
+          borderColor:poMix(g,dark?.45:-.3),borderWidth:per>=4?{top:2,right:0,bottom:0,left:0}:0,borderSkipped:false,
+          borderRadius:{topLeft:0,topRight:0,bottomLeft:rad,bottomRight:rad},barPercentage:bp,categoryPercentage:1},
+        {label:'Corto',data:sl.map(v=>+(100-v).toFixed(2)),stack:'a',order:1,backgroundColor:poGrad('S',l),hoverBackgroundColor:l,
+          borderWidth:0,borderSkipped:false,borderRadius:{topLeft:rad,topRight:rad,bottomLeft:0,bottomRight:0},barPercentage:bp,categoryPercentage:1},
+        {type:'line',label:'Promedio 4 semanas',data:ma,stack:'ma',order:0,borderColor:gold,borderWidth:2,tension:.35,cubicInterpolationMode:'monotone',
+          fill:false,spanGaps:true,pointRadius:ma.map((_,j)=>j===k-1?4:0),pointHoverRadius:5,pointBackgroundColor:gold,pointBorderColor:css('--panel'),pointBorderWidth:2}]},
+        plugins:[PO50,POLS],options:opt({animation:anim,plugins:{
+            legend:{labels:{color:mu,boxWidth:12,generateLabels:ch=>{const it=Chart.defaults.plugins.legend.labels.generateLabels(ch);
+              it.forEach(x=>{const s=solid(x.text);x.fillStyle=s;x.strokeStyle=s;});return it.sort((p,q)=>p.datasetIndex-q.datasetIndex);}}},
+            tooltip:{itemSort:(p,q)=>p.datasetIndex-q.datasetIndex,callbacks:{label:i=>`${i.dataset.label}: ${i.raw==null?'—':i.raw.toFixed(1)+'%'}`,
+              labelColor:i=>({borderColor:'transparent',backgroundColor:solid(i.dataset.label)})}}},
           scales:{x:Object.assign({stacked:true},xs),y:{stacked:true,min:0,max:100,grid:{color:ln},ticks:{color:mu,callback:v=>v+'%'}}}})};
       break;}
     case 'net':{
@@ -2643,7 +2689,7 @@ function pinRead(c){
   const i=c.$pin;if(i==null){if(el)el.remove();return;}
   if(!el){el=document.createElement('div');el.className='pinread';el.setAttribute('role','status');host.after(el);}
   const lab=c.data.labels?c.data.labels[i]:'',cb=c.options.plugins&&c.options.plugins.tooltip&&c.options.plugins.tooltip.callbacks&&c.options.plugins.tooltip.callbacks.label;
-  const col=(d,k)=>{const x=(d.type||c.config.type)==='line'?d.borderColor:d.backgroundColor;return Array.isArray(x)?x[k]:x||css('--accent');};
+  const col=(d,k)=>{const x=(d.type||c.config.type)==='line'?d.borderColor:d.backgroundColor,v=Array.isArray(x)?x[k]:x;return typeof v==='function'?(d.hoverBackgroundColor||d.borderColor||css('--accent')):(v||css('--accent'));};
   const rows=c.data.datasets.map((d,k)=>{if(!c.isDatasetVisible(k))return '';const raw=d.data[i];if(raw==null||typeof raw==='object')return '';
     let t;try{t=cb?cb({chart:c,dataset:d,datasetIndex:k,dataIndex:i,raw,label:lab,parsed:{x:i,y:raw},formattedValue:String(raw)}):null;}catch(e){t=null;}
     if(t==null||t==='')t=`${d.label||''}: ${typeof raw==='number'?raw.toLocaleString('es-MX',{maximumFractionDigits:4}):raw}`;
