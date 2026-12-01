@@ -15,15 +15,18 @@ GitHub Actions (cron) → scripts/<fuente>/update.mjs → validate() → data/<f
 
 | | |
 |---|---|
-| Fuente | API pública de la CFTC (Socrata), dataset `gpe5-46if` — Traders in Financial Futures, futuros únicamente |
+| Fuente | API pública de la CFTC (Socrata): dataset `gpe5-46if` — Traders in Financial Futures (divisas) y `72hh-3qpy` — Disaggregated (oro y plata), ambos futuros únicamente |
 | Costo / clave | Gratis, sin clave. Opcional: secreto `SOCRATA_APP_TOKEN` para más cuota |
-| Contratos | AUD, CAD, CHF, EUR, GBP, JPY, MXN, NZD (CME) y USD INDEX (ICE) |
+| Contratos | AUD, CAD, CHF, EUR, GBP, JPY, MXN, NZD (CME), USD INDEX (ICE), oro 088691 y plata 084691 (COMEX) |
+| Categorías | Divisas: Leveraged Funds (`L`/`S`), Asset Managers (`anpoi`) y no reportables (`nL`/`nS`). Metales: Managed Money (`L`/`S`) y no reportables; el informe desagregado no separa a los gestores de activos, así que `XAU` y `XAG` no llevan `anpoi` ni `now.anet`. Cada mercado lleva `tipo` (divisa / metal) y `cat` (nombre de la categoría) |
 | Calendario | Posiciones del martes, publicadas el viernes 15:30 Nueva York. Ejecuciones: viernes 19:45 y 20:45 UTC, sábado 14:00, lunes y martes 21:00 (festivos) |
-| Validación | Historial ≥ 260 semanas, fechas crecientes, valores finitos y no negativos, posiciones ≤ interés abierto, mismo corte en todas las divisas, el historial no puede encogerse ni retroceder |
+| Validación | Historial ≥ 260 semanas, fechas crecientes, valores finitos y no negativos, posiciones ≤ interés abierto, mismo corte en todos los mercados (los dos datasets se actualizan juntos), el historial no puede encogerse ni retroceder |
 | Alerta | Error si el último informe tiene más de 17 días |
 | En la terminal | Sello "informe del …" y "próximo ≈ …"; marca **desactualizado** si pasan más de 13 días |
 
 Reproducción verificada (2026-10-24): reconstruido hasta el corte 2026-10-13, coincide valor por valor con los datos que tenía la terminal (9 divisas × 1,062 semanas, más `now` y `st`).
+
+Oro y plata (2026-12-01): 1,068 semanas cada uno desde 2006-06-13, el mismo corte que las divisas; al agregarlos, las 9 divisas quedaron idénticas valor por valor.
 
 ### Activación (una sola vez, la hace el propietario)
 1. Los cron de GitHub solo corren en la rama por defecto: fusionar `terminal` en `main` (o hacer `terminal` la rama por defecto).

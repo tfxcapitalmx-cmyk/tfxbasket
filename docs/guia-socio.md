@@ -37,7 +37,7 @@ Seis grupos en el menú superior y catorce módulos.
 | Catalizadores | Catalizador | Agenda de datos de alto impacto con consenso, escenarios y estudio de evento | Varias veces al día |
 | Catalizadores | Modelos | *Nowcast*: pronóstico propio de CPI, core CPI, PPI, core PPI y NFP (regresión, ARIMA, GARCH, Monte Carlo) | Tras cada dato |
 | Mercado | DoR (Distribución de retorno) | Distribución histórica de retornos y rangos: niveles de stop y objetivo por percentil, ATRP, matriz de instrumentos | Diario |
-| Mercado | Posicionamiento | Informe COT: hacia dónde apuestan los fondos, qué tan extremo está y qué pasó después de extremos parecidos | Semanal (viernes) |
+| Mercado | Posicionamiento | Informe COT de 9 divisas, oro y plata: hacia dónde apuestan los fondos, qué tan extremo está y qué pasó después de extremos parecidos | Semanal (viernes) |
 | Mercado | Carry | Dirección del swap por par según las tasas de los bancos centrales | Diario |
 | Mercado | Volatilidad | Movimiento esperado del S&P 500 según el VIX y su relación con el índice | Diario |
 | Mercado | Estacionalidad | Comportamiento histórico de cada mes por instrumento, con prueba estadística | Diario |
@@ -131,6 +131,7 @@ FRED (Reserva Federal de St. Louis) para casi todo lo macro, CFTC para el COT, B
 | 15 al 29-nov-2026 | Operación automática diaria (los commits «datos: …» de los procesos). Se subió el primer reporte a la biblioteca. |
 | 29-nov-2026 | [PR 16](https://github.com/tfxcapitalmx-cmyk/tfxbasket/pull/16): esta guía, `CLAUDE.md` preparado para trabajar entre dos y el servidor local dentro del repositorio. |
 | 1-dic-2026 | [PR 17](https://github.com/tfxcapitalmx-cmyk/tfxbasket/pull/17): gráfico **Largo / corto** de Posicionamiento rediseñado (separación entre barras, degradado, promedio de 4 semanas, recuadro en la semana actual y animación). Se recuperan el verde y el rojo del **tema claro**, que faltaban desde el 13-nov por un fragmento suelto de CSS; `scripts/dev/check-css.mjs` lo detecta antes de publicar. |
+| 1-dic-2026 | [PR 18](https://github.com/tfxcapitalmx-cmyk/tfxbasket/pull/18): **oro y plata** (XAUUSD y XAGUSD) en Posicionamiento, con el COT del informe desagregado de la CFTC (categoría Managed Money) y el mismo historial que las divisas. |
 
 El detalle de cada cambio está en `docs/changelog.md` y el porqué de cada decisión en `docs/decisions.md`. En GitHub, la pestaña *Pull requests* (filtro *Closed*) muestra cada entrega con su descripción y sus pruebas.
 

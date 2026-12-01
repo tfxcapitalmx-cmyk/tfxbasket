@@ -29,7 +29,7 @@ index.html ──fetch──> data/snapshot.json  (D.snap de los módulos manual
 | catalizador | `snap.calendar`, `snap.evt` |
 | modelos | `snap.nowcast`, `snap.proj` |
 | distribucion | `MKT_ENC` (+ subida manual) |
-| posicion | `data/cot.json` (CFTC TFF, automático) + `MKT_ENC` para precio y retornos |
+| posicion | `data/cot.json` (CFTC TFF para divisas y desagregado para oro y plata, automático) + `MKT_ENC` para precio y retornos |
 | carry | `snap.carry` |
 | vol | `snap.vol` |
 | estacional | `snap.seas` |
