@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-01 — Posicionamiento: escala del Índice COT
+- La escala del gráfico **Índice COT** iba justo de 0 a 100. Como el índice toca esos valores en cada mínimo o máximo de su ventana (la plata está hoy en 0), la línea quedaba pegada al borde, medio recortada y confundida con el eje. Ahora la escala deja margen arriba y abajo (−8 a 108); las marcas y las zonas de compra y venta saturada siguen en 0–100. Aplica también a la ventana ampliada.
+
 ## 2026-12-01 — Posicionamiento: oro (XAUUSD) y plata (XAGUSD)
 - **Nuevos pares XAUUSD y XAGUSD** en Posicionamiento (selector, accesos rápidos y buscador Ctrl + K), con todas sus vistas: resumen, Posición vs precio, Índice COT, Flujo semanal, Largo / corto, Neto / OI, Precio, Fondos vs cuentas pequeñas y "Después de extremos". Mismo historial que las divisas: 1,068 semanas desde junio de 2006.
 - **Datos:** el oro y la plata no están en el informe de futuros financieros que usan las divisas (*Leveraged Funds*); salen del informe desagregado de materias primas (dataset `72hh-3qpy`, futuros de COMEX 088691 y 084691), donde los fondos especulativos se llaman *Managed Money*. Ese informe no separa a los gestores de activos, así que en los metales la pestaña "Fondos vs gestores" queda desactivada con su explicación. Los dos informes se publican juntos (el 30-nov se actualizaron con 15 s de diferencia) y pasan por la misma validación. Código: `METALS` y `MARKETS` en `scripts/cot/core.mjs`; `data/cot.json` agrega `XAU` y `XAG`, y cada mercado lleva `tipo` (divisa / metal) y `cat` (nombre de la categoría de fondos). Las 9 divisas quedaron idénticas valor por valor.
