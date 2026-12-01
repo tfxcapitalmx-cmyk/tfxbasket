@@ -405,7 +405,6 @@ nav.menu a:focus-visible,.chip:focus-visible,.tab:focus-visible,.rp-form input:f
 /* ====== v22: TV ====== */
 #tv.view{grid-template-columns:minmax(0,1fr)}
 #tv>*{min-width:0}
-  border-radius:8px;padding:9px 11px;font:500 13px var(--f-mono)}
 
 /* ====== v13 ====== */
 /* ===== Mesa de Volatilidad — mercados dentro de DoR ===== */
