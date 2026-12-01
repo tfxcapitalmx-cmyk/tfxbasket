@@ -1082,9 +1082,11 @@ function renderPos(){
       T='Índice COT (0–100)';Sb=`${po.p} · ventana ${ixw} · hoy ${ixNow==null?'—':Math.round(ixNow)}`;
       I=`<p>Ubica la posición de hoy dentro de su rango de la ventana elegida: 0 = la más vendida, 100 = la más comprada.</p>`
         +`<p><b>Zona verde (≥ 80):</b> compra saturada. <b>Zona roja (≤ 20):</b> venta saturada. Un extremo no da el momento: avisa que queda poco combustible de ese lado.</p>`;
+      // El índice toca 0 y 100 a menudo (cada mínimo o máximo de la ventana): con la escala justo en 0–100 la línea quedaba
+      // pegada al borde y medio recortada. Margen arriba y abajo; las marcas y las zonas siguen en 0–100.
       cfg={type:'line',data:{labels:lbW,datasets:[{label:'Índice COT',data:ix.slice(w0),borderColor:ac,borderWidth:1.8,pointRadius:0,fill:false,spanGaps:false}]},
         plugins:[POBANDS],options:opt({plugins:{legend:{display:false},tooltip:{callbacks:{label:i=>`Índice COT ${i.raw}`}}},
-          scales:{x:xs,y:{min:0,max:100,grid:{color:ln},ticks:{color:mu,stepSize:20}}}})};
+          scales:{x:xs,y:{min:-8,max:108,grid:{color:ln},ticks:{color:mu,stepSize:20,includeBounds:false}}}})};
       break;}
     case 'fl':{
       const k0=Math.max(5,w0),fd=[],fs=[];
