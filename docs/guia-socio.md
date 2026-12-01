@@ -37,7 +37,7 @@ Seis grupos en el menú superior y catorce módulos.
 | Catalizadores | Catalizador | Agenda de datos de alto impacto con consenso, escenarios y estudio de evento | Varias veces al día |
 | Catalizadores | Modelos | *Nowcast*: pronóstico propio de CPI, core CPI, PPI, core PPI y NFP (regresión, ARIMA, GARCH, Monte Carlo) | Tras cada dato |
 | Mercado | DoR (Distribución de retorno) | Distribución histórica de retornos y rangos: niveles de stop y objetivo por percentil, ATRP, matriz de instrumentos | Diario |
-| Mercado | Posicionamiento | Informe COT: hacia dónde apuestan los fondos, qué tan extremo está y qué pasó después de extremos parecidos | Semanal (viernes) |
+| Mercado | Posicionamiento | Informe COT de 9 divisas, oro y plata: hacia dónde apuestan los fondos, qué tan extremo está y qué pasó después de extremos parecidos | Semanal (viernes) |
 | Mercado | Carry | Dirección del swap por par según las tasas de los bancos centrales | Diario |
 | Mercado | Volatilidad | Movimiento esperado del S&P 500 según el VIX y su relación con el índice | Diario |
 | Mercado | Estacionalidad | Comportamiento histórico de cada mes por instrumento, con prueba estadística | Diario |

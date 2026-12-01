@@ -1,7 +1,7 @@
 // Weekly COT refresh: CFTC API → validate → data/cot.json. Run with `node scripts/cot/update.mjs` (Node 20+).
 // Exit code 1 means "do not publish": the previous file is left untouched and GitHub emails the failure.
 import { readFile, writeFile } from 'node:fs/promises';
-import { CURRENCIES, queryUrl, buildCot, validate, daysSince } from './core.mjs';
+import { MARKETS, queryUrl, buildCot, validate, daysSince } from './core.mjs';
 
 const OUT = new URL('../../data/cot.json', import.meta.url);
 const STALE_DAYS = 17; // two missed Friday releases plus a holiday margin
@@ -28,8 +28,8 @@ async function main() {
   try { prev = JSON.parse(await readFile(OUT, 'utf8')); } catch { /* first run */ }
 
   const rows = {};
-  for (const cfg of CURRENCIES) {
-    rows[cfg.ccy] = await getJson(queryUrl(cfg.code));
+  for (const cfg of MARKETS) {
+    rows[cfg.ccy] = await getJson(queryUrl(cfg));
     console.log(`${cfg.ccy}: ${rows[cfg.ccy].length} informes`);
   }
 

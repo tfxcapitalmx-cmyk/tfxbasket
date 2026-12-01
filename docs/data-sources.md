@@ -13,6 +13,7 @@ Estado al 2026-10-24. "Automatizable" = API oficial con uso comercial razonable;
 | UMich sentimiento y expectativa de inflación | FRED / Libro | — | Copyright Univ. de Michigan | No sin licencia |
 | LEI Conference Board | Manual | — | Propietario, de pago | No sin licencia |
 | COT Leveraged Funds, Asset Managers, no reportables | **CFTC Socrata API (TFF), automático** | — | Dominio público | **Hecho** (2026-10-24) |
+| COT oro y plata: Managed Money, no reportables | **CFTC Socrata API (Disaggregated), automático** | — | Dominio público | **Hecho** (2026-12-01) |
 | Tasas de bancos centrales | **BIS WS_CBPOL + FRED (Fed), automático** | — | Oficiales (reemplaza a CB.watch) | **Hecho** (2026-10-24) |
 | Calendario y consenso | **Fechas: FRED (calendarios oficiales), ISM por regla, FOMC en `scripts/calendar/fomc.json`. Consenso: ForexFactory, automático** (2026-11-11) | Consenso de proveedor con licencia | ForexFactory: feed no oficial, uso personal; puede limitar consultas (HTTP 429) o cambiar sin aviso | Hecho para uso propio; requiere contratar antes de comercializar |
 | S&P 500 mensual (Gráficos) | **FRED SP500, automático** | — | Copyright S&P DJI: uso propio sí; comercial requiere licencia | Hecho, revisar en Etapa 4 |

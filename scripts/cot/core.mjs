@@ -1,9 +1,14 @@
-// COT (CFTC Traders in Financial Futures) — pure transforms shared by the Node updater and the browser tests.
+// COT (CFTC) — pure transforms shared by the Node updater and the browser tests.
 // No I/O here: input is the API rows, output is the object written to data/cot.json.
+// Currencies come from Traders in Financial Futures (Leveraged Funds). Gold and silver are not financial futures:
+// they come from the Disaggregated report, where Managed Money plays the role Leveraged Funds plays for currencies.
+// Both datasets are futures only and are refreshed together on each release (checked on 2026-11-30: 15 s apart).
 
 export const DATASET = 'gpe5-46if'; // TFF, futures only
 export const API = `https://publicreporting.cftc.gov/resource/${DATASET}.json`;
-export const SOURCE = 'CFTC · Traders in Financial Futures (futuros únicamente)';
+export const DATASET_METALS = '72hh-3qpy'; // Disaggregated, futures only
+export const API_METALS = `https://publicreporting.cftc.gov/resource/${DATASET_METALS}.json`;
+export const SOURCE = 'CFTC · Traders in Financial Futures (divisas) y Disaggregated (oro y plata), futuros únicamente';
 
 // The dollar side uses ICE's USD INDEX contract, as the terminal always has.
 export const CURRENCIES = [
@@ -18,25 +23,57 @@ export const CURRENCIES = [
   { ccy: 'USD', code: '098662', name: 'USD INDEX' },
 ];
 
-const F = {
-  d: 'report_date_as_yyyy_mm_dd',
-  OI: 'open_interest_all',
-  L: 'lev_money_positions_long',
-  S: 'lev_money_positions_short',
-  aL: 'asset_mgr_positions_long',
-  aS: 'asset_mgr_positions_short',
-  nL: 'nonrept_positions_long_all',
-  nS: 'nonrept_positions_short_all',
+// COMEX contracts, quoted in dollars like the CME currency futures, so they read directly as XAUUSD and XAGUSD.
+export const METALS = [
+  { ccy: 'XAU', code: '088691', name: 'GOLD' },
+  { ccy: 'XAG', code: '084691', name: 'SILVER' },
+];
+
+// L/S = the speculative funds the terminal follows; nL/nS = non-reportable (small) accounts; aL/aS = asset managers,
+// which only the financial report separates.
+const REPORTS = {
+  tff: {
+    api: API, tipo: 'divisa', cat: 'Leveraged Funds',
+    F: {
+      d: 'report_date_as_yyyy_mm_dd',
+      OI: 'open_interest_all',
+      L: 'lev_money_positions_long',
+      S: 'lev_money_positions_short',
+      aL: 'asset_mgr_positions_long',
+      aS: 'asset_mgr_positions_short',
+      nL: 'nonrept_positions_long_all',
+      nS: 'nonrept_positions_short_all',
+    },
+  },
+  dis: {
+    api: API_METALS, tipo: 'metal', cat: 'Managed Money',
+    F: {
+      d: 'report_date_as_yyyy_mm_dd',
+      OI: 'open_interest_all',
+      L: 'm_money_positions_long_all',
+      S: 'm_money_positions_short_all',
+      nL: 'nonrept_positions_long_all',
+      nS: 'nonrept_positions_short_all',
+    },
+  },
 };
 
-export function queryUrl(code) {
+// Everything data/cot.json carries, in file order.
+export const MARKETS = [
+  ...CURRENCIES.map(c => ({ ...c, rep: 'tff' })),
+  ...METALS.map(c => ({ ...c, rep: 'dis' })),
+];
+const report = cfg => REPORTS[cfg.rep || 'tff'];
+
+export function queryUrl(cfg) {
+  const { api, F } = report(cfg);
   const q = new URLSearchParams({
     $select: Object.values(F).join(','),
-    $where: `cftc_contract_market_code='${code}'`,
+    $where: `cftc_contract_market_code='${cfg.code}'`,
     $order: `${F.d} ASC`,
     $limit: '5000',
   });
-  return `${API}?${q}`;
+  return `${api}?${q}`;
 }
 
 // Matches the rounding of the original offline generator (checked against the 2026-10-13 snapshot).
@@ -65,16 +102,17 @@ function windowStats(v, years) {
 }
 
 export function buildCurrency(cfg, rows) {
+  const R = report(cfg), F = R.F, am = 'aL' in F;
   const byDate = new Map();
   for (const row of rows) byDate.set(ymd(row[F.d]), row); // last one wins if the API ever repeats a week
   const dates = [...byDate.keys()].sort((a, b) => a - b);
   const col = k => dates.map(d => Number(byDate.get(d)[F[k]]));
-  const X = { ccy: cfg.ccy, name: cfg.name, code: cfg.code, d: dates };
-  for (const k of ['L', 'S', 'OI', 'nL', 'nS', 'aL', 'aS']) X[k] = col(k);
+  const X = { ccy: cfg.ccy, name: cfg.name, code: cfg.code, tipo: R.tipo, cat: R.cat, d: dates };
+  for (const k of ['L', 'S', 'OI', 'nL', 'nS', ...(am ? ['aL', 'aS'] : [])]) X[k] = col(k);
   const i = dates.map((_, j) => j);
   X.npoi = i.map(j => r((X.L[j] - X.S[j]) / X.OI[j] * 100, 2));
   X.nnpoi = i.map(j => r((X.nL[j] - X.nS[j]) / X.OI[j] * 100, 2));
-  X.anpoi = i.map(j => r((X.aL[j] - X.aS[j]) / X.OI[j] * 100, 2));
+  if (am) X.anpoi = i.map(j => r((X.aL[j] - X.aS[j]) / X.OI[j] * 100, 2));
   X.shL = i.map(j => r(X.L[j] / (X.L[j] + X.S[j]) * 100, 1));
   X.nshL = i.map(j => r(X.nL[j] / (X.nL[j] + X.nS[j]) * 100, 1));
   delete X.aL; delete X.aS; // only the normalised asset-manager net is charted
@@ -87,8 +125,8 @@ export function buildCurrency(cfg, rows) {
     f: iso(dates[a]), L: X.L[a], S: X.S[a], OI: X.OI[a], net: net(a), npoi: X.npoi[a], shL: X.shL[a],
     dnet: net(a) - net(b), dL: X.L[a] - X.L[b], dS: X.S[a] - X.S[b], d4: r(raw[a] - raw[a - 4], 2),
     nL: X.nL[a], nS: X.nS[a], nnet: nnet(a), nnpoi: X.nnpoi[a], nshL: X.nshL[a], dnnet: nnet(a) - nnet(b),
-    anet: anet(a), anpoi: X.anpoi[a], danet: anet(a) - anet(b),
   };
+  if (am) Object.assign(X.now, { anet: anet(a), anpoi: X.anpoi[a], danet: anet(a) - anet(b) });
   X.st = {};
   for (const y of [1, 3, 5, 10, 'all']) X.st[y] = windowStats(raw, y);
   X.desde = iso(dates[0]);
@@ -99,7 +137,7 @@ export function buildCurrency(cfg, rows) {
 // Report = Tuesday positions; CFTC publishes them Friday 15:30 New York (later after US holidays).
 export function buildCot(rowsByCcy, fetchedAt) {
   const ccy = {};
-  for (const cfg of CURRENCIES) ccy[cfg.ccy] = buildCurrency(cfg, rowsByCcy[cfg.ccy] || []);
+  for (const cfg of MARKETS) ccy[cfg.ccy] = buildCurrency(cfg, rowsByCcy[cfg.ccy] || []);
   const last = Math.max(...Object.values(ccy).map(x => x.d[x.d.length - 1]));
   return {
     asof: iso(last),
@@ -107,6 +145,8 @@ export function buildCot(rowsByCcy, fetchedAt) {
     meta: {
       dataset: DATASET,
       url: API,
+      dataset_metales: DATASET_METALS,
+      url_metales: API_METALS,
       fetched_at: fetchedAt,
       published_est: addDays(last, 3),
       next_report: addDays(last, 7),
@@ -119,7 +159,7 @@ export function buildCot(rowsByCcy, fetchedAt) {
 // Returns a list of problems; an empty list means the file is safe to publish.
 export function validate(next, prev) {
   const err = [];
-  for (const cfg of CURRENCIES) {
+  for (const cfg of MARKETS) {
     const X = next.ccy[cfg.ccy];
     if (!X || X.n < 260) { err.push(`${cfg.ccy}: historial insuficiente (${X ? X.n : 0} semanas)`); continue; }
     for (let j = 0; j < X.n; j++) {
