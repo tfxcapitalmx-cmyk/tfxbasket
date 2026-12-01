@@ -9,9 +9,14 @@ export const YAHOO = {
   EURGBP: 'EURGBP=X', EURNZD: 'EURNZD=X', GBPUSD: 'GBPUSD=X', GBPAUD: 'GBPAUD=X', GBPJPY: 'GBPJPY=X',
   GBPCHF: 'GBPCHF=X', GBPCAD: 'GBPCAD=X', GBPNZD: 'GBPNZD=X',
   NAS100: '^NDX', SPX500: '^GSPC', US30: '^DJI', VIX: '^VIX',
-  WTI: 'CL=F', XAGUSD: 'SI=F', XAUUSD: 'GC=F'
+  WTI: 'CL=F', XAGUSD: 'SI=F', XAUUSD: 'GC=F',
+  // The original export had no history for these pairs; theirs is built from Yahoo by scripts/markets/backfill.mjs.
+  USDJPY: 'USDJPY=X', USDCHF: 'USDCHF=X', USDCAD: 'USDCAD=X', NZDUSD: 'NZDUSD=X',
+  NZDJPY: 'NZDJPY=X', NZDCHF: 'NZDCHF=X', NZDCAD: 'NZDCAD=X', CADJPY: 'CADJPY=X', CADCHF: 'CADCHF=X', CHFJPY: 'CHFJPY=X'
 };
 export const INSTRUMENTS = Object.keys(YAHOO);
+export const BACKFILLED = ['USDJPY', 'USDCHF', 'USDCAD', 'NZDUSD', 'NZDJPY', 'NZDCHF', 'NZDCAD', 'CADJPY', 'CADCHF', 'CHFJPY'];
+export const STORED_END = 20261012; // last day of the stored history of the FX pairs; the live layer starts the day after
 // Cash indices and the VIX match the stored Investing.com candles exactly; FX differs ~0.1 % (another close cut);
 // WTI, gold and silver are front-month futures on Yahoo (stored data is spot/CFD), so they differ ~0.3-0.6 %.
 export const MATCH_TOL = { index: 0.0005, fx: 0.01, futures: 0.05 };
@@ -33,6 +38,35 @@ export function decodeSeries(e) {
   }
   return rows; // ascending
 }
+
+// Inverse of decodeSeries: ascending rows [yyyymmdd, o, h, l, c] → [scale, firstDate, firstOpen, "dt,do,dh,dl,dc;…"] (base-36 integer deltas).
+export function encodeSeries(rows, sc) {
+  const q = x => Math.round(x * sc);
+  const days = n => Math.round(Date.UTC(Math.floor(n / 10000), Math.floor(n / 100) % 100 - 1, n % 100) / 864e5);
+  const out = []; let pc = null, pd = days(rows[0][0]);
+  for (const [d, o, h, l, c] of rows) {
+    const O = q(o), C = q(c), H = Math.max(q(h), O, C), L = Math.min(q(l), O, C), dd = days(d);
+    out.push([dd - pd, pc === null ? 0 : O - pc, H - O, O - L, C - O].map(n => n.toString(36)).join(','));
+    pc = C; pd = dd;
+  }
+  return [sc, rows[0][0], q(rows[0][1]), out.join(';')];
+}
+
+// Weekly candles are dated on their Sunday and monthly ones on the 1st (the same keys the page uses to extend them with live days).
+const utcOf = n => Date.UTC(Math.floor(n / 10000), Math.floor(n / 100) % 100 - 1, n % 100);
+const ymdOfTs = t => { const d = new Date(t); return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); };
+export const weekKey = n => { const t = utcOf(n); return ymdOfTs(t - new Date(t).getUTCDay() * 864e5); };
+function aggregate(daily, keyOf) {
+  const out = [];
+  for (const r of daily) {
+    const k = keyOf(r[0]), cur = out[out.length - 1];
+    if (cur && cur[0] === k) { cur[2] = Math.max(cur[2], r[2]); cur[3] = Math.min(cur[3], r[3]); cur[4] = r[4]; }
+    else out.push([k, r[1], r[2], r[3], r[4]]);
+  }
+  return out;
+}
+export const toWeekly = daily => aggregate(daily, weekKey);
+export const toMonthly = daily => aggregate(daily, n => Math.floor(n / 100) * 100 + 1);
 
 // ---------- Merging stored history with the live (Yahoo) layer ----------
 // Stored candles are kept as they are; live candles only extend the series after the last stored date.

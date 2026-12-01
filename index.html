@@ -210,7 +210,7 @@ mq.addEventListener('change',sync);sync();})();
       <span class="stamp" id="poStamp"></span>
     </div>
     <div class="panel po-bar">
-      <div class="row"><span class="lab">Par</span><select id="poPair" class="gsel" aria-label="Par"></select><div class="filters" id="poQuick"></div></div>
+      <div class="row"><span class="lab">Instrumento</span><select id="poPair" class="gsel" aria-label="Instrumento"></select><div class="filters" id="poQuick"></div></div>
       <div class="row"><span class="lab">Ventana</span><div class="filters" id="poWin"></div></div>
     </div>
 
@@ -285,6 +285,11 @@ mq.addEventListener('change',sync);sync();})();
       <div class="kpis" id="vlCk"></div>
       <div class="chart" style="height:360px"><canvas id="vlChart"></canvas></div>
       <p class="note" id="vlCorr"></p>
+    </div>
+    <div class="panel" id="vlInstPanel">
+      <div class="sh" style="gap:12px"><div class="sh-t"><h3>Volatilidad por instrumento</h3></div><div class="filters" id="fVlI"></div></div>
+      <div class="scroll"><table class="mk-tbl" id="vlInst"></table></div>
+      <p class="cap" id="vlInstCap"></p>
     </div>
     <div class="panel" id="vlWarnPanel">
       <h3>Advertencias del estudio</h3>

@@ -1,14 +1,14 @@
 // COT (CFTC) — pure transforms shared by the Node updater and the browser tests.
 // No I/O here: input is the API rows, output is the object written to data/cot.json.
-// Currencies come from Traders in Financial Futures (Leveraged Funds). Gold and silver are not financial futures:
-// they come from the Disaggregated report, where Managed Money plays the role Leveraged Funds plays for currencies.
+// Currencies, equity indices and the VIX come from Traders in Financial Futures (Leveraged Funds). Gold, silver and crude oil are not
+// financial futures: they come from the Disaggregated report, where Managed Money plays the role Leveraged Funds plays elsewhere.
 // Both datasets are futures only and are refreshed together on each release (checked on 2026-11-30: 15 s apart).
 
 export const DATASET = 'gpe5-46if'; // TFF, futures only
 export const API = `https://publicreporting.cftc.gov/resource/${DATASET}.json`;
 export const DATASET_METALS = '72hh-3qpy'; // Disaggregated, futures only
 export const API_METALS = `https://publicreporting.cftc.gov/resource/${DATASET_METALS}.json`;
-export const SOURCE = 'CFTC · Traders in Financial Futures (divisas) y Disaggregated (oro y plata), futuros únicamente';
+export const SOURCE = 'CFTC · Traders in Financial Futures (divisas, índices y VIX) y Disaggregated (oro, plata y petróleo), futuros únicamente';
 
 // The dollar side uses ICE's USD INDEX contract, as the terminal always has.
 export const CURRENCIES = [
@@ -29,11 +29,22 @@ export const METALS = [
   { ccy: 'XAG', code: '084691', name: 'SILVER' },
 ];
 
+// The other instruments the price layer follows (WTI, US30, NAS100, SPX500, VIX) use the same key as their price symbol.
+export const ENERGY = [
+  { ccy: 'WTI', code: '067651', name: 'WTI CRUDE OIL' },        // NYMEX WTI-PHYSICAL
+];
+export const INDICES = [
+  { ccy: 'US30', code: '124603', name: 'DOW JONES E-MINI' },    // CBOT DJIA x $5
+  { ccy: 'NAS100', code: '209742', name: 'NASDAQ-100 E-MINI' }, // CME NASDAQ MINI
+  { ccy: 'SPX500', code: '13874A', name: 'S&P 500 E-MINI' },    // CME E-MINI S&P 500
+  { ccy: 'VIX', code: '1170E1', name: 'VIX FUTURES' },          // CBOE
+];
+
 // L/S = the speculative funds the terminal follows; nL/nS = non-reportable (small) accounts; aL/aS = asset managers,
 // which only the financial report separates.
 const REPORTS = {
   tff: {
-    api: API, tipo: 'divisa', cat: 'Leveraged Funds',
+    api: API, cat: 'Leveraged Funds',
     F: {
       d: 'report_date_as_yyyy_mm_dd',
       OI: 'open_interest_all',
@@ -46,7 +57,7 @@ const REPORTS = {
     },
   },
   dis: {
-    api: API_METALS, tipo: 'metal', cat: 'Managed Money',
+    api: API_METALS, cat: 'Managed Money',
     F: {
       d: 'report_date_as_yyyy_mm_dd',
       OI: 'open_interest_all',
@@ -60,8 +71,10 @@ const REPORTS = {
 
 // Everything data/cot.json carries, in file order.
 export const MARKETS = [
-  ...CURRENCIES.map(c => ({ ...c, rep: 'tff' })),
-  ...METALS.map(c => ({ ...c, rep: 'dis' })),
+  ...CURRENCIES.map(c => ({ ...c, rep: 'tff', tipo: 'divisa' })),
+  ...METALS.map(c => ({ ...c, rep: 'dis', tipo: 'metal' })),
+  ...ENERGY.map(c => ({ ...c, rep: 'dis', tipo: 'energia' })),
+  ...INDICES.map(c => ({ ...c, rep: 'tff', tipo: 'indice' })),
 ];
 const report = cfg => REPORTS[cfg.rep || 'tff'];
 
@@ -107,7 +120,7 @@ export function buildCurrency(cfg, rows) {
   for (const row of rows) byDate.set(ymd(row[F.d]), row); // last one wins if the API ever repeats a week
   const dates = [...byDate.keys()].sort((a, b) => a - b);
   const col = k => dates.map(d => Number(byDate.get(d)[F[k]]));
-  const X = { ccy: cfg.ccy, name: cfg.name, code: cfg.code, tipo: R.tipo, cat: R.cat, d: dates };
+  const X = { ccy: cfg.ccy, name: cfg.name, code: cfg.code, tipo: cfg.tipo || 'divisa', cat: R.cat, d: dates };
   for (const k of ['L', 'S', 'OI', 'nL', 'nS', ...(am ? ['aL', 'aS'] : [])]) X[k] = col(k);
   const i = dates.map((_, j) => j);
   X.npoi = i.map(j => r((X.L[j] - X.S[j]) / X.OI[j] * 100, 2));

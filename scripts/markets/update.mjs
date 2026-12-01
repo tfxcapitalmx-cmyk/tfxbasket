@@ -3,45 +3,23 @@
 // Stored history (data/markets.json, Investing.com) is never modified: live candles only extend it after its last date.
 import { readFile, writeFile } from 'node:fs/promises';
 import { INSTRUMENTS, YAHOO, kindOf, decodeSeries, mergeDaily, monthlyCloses, buildSeason, buildVol, validateSeason, validateVol, checkOverlap } from './core.mjs';
+import { yahoo, sleep } from './yahoo.mjs';
 
 const U = p => new URL(`../../data/${p}`, import.meta.url);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ymd = t => { const d = new Date(t); return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); };
 const toTs = y => Date.UTC(Math.floor(y / 10000), Math.floor(y / 100) % 100 - 1, y % 100);
 const MAX_AGE_DAYS = 6; // weekends and holidays included
 
-// Yahoo's chart endpoint is unofficial: retry, try both hosts, never echo more than the symbol.
-// Price decimals as quoted (same as the stored Investing.com candles).
+// Price decimals as quoted (same as the stored candles). The Yahoo fetch itself lives in yahoo.mjs.
 const decimals = p => (p.endsWith('JPY') ? 3 : kindOf(p) === 'fx' ? 5 : p === 'XAGUSD' ? 3 : 2);
-
-async function yahoo(sym, fromTs, toTsx, dec, tries = 4) {
-  let last;
-  for (let i = 0; i < tries; i++) {
-    const host = i % 2 ? 'query2' : 'query1';
-    const url = `https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?period1=${Math.floor(fromTs / 1000)}&period2=${Math.floor(toTsx / 1000)}&interval=1d&includeAdjustedClose=false`;
-    try {
-      const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; tfx-data-bot)' }, signal: AbortSignal.timeout(30000) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const j = await res.json();
-      const r = j.chart && j.chart.result && j.chart.result[0];
-      if (!r) throw new Error(`sin resultado (${j.chart && j.chart.error ? j.chart.error.description : 'respuesta vacía'})`);
-      const t = r.timestamp || [], q = r.indicators.quote[0], off = (r.meta.gmtoffset || 0) * 1000, rows = [];
-      for (let k = 0; k < t.length; k++) {
-        if ([q.open[k], q.high[k], q.low[k], q.close[k]].some(x => x == null || !Number.isFinite(x))) continue;
-        const [o, h, l, c] = [q.open[k], q.high[k], q.low[k], q.close[k]].map(x => +x.toFixed(dec));
-        rows.push([ymd(t[k] * 1000 + off), o, Math.max(o, h, c), Math.min(o, l, c), c]); // Yahoo sometimes leaves the close a tick outside the high-low
-      }
-      return rows;
-    } catch (e) { last = e; if (i < tries - 1) await sleep(4000 * (i + 1)); }
-  }
-  throw new Error(`${sym}: ${last.message}`);
-}
 
 async function main() {
   const now = Date.now(), today = new Date(now).toISOString().slice(0, 10), todayYmd = ymd(now);
   const mk = JSON.parse(await readFile(U('markets.json'), 'utf8'));
   let prevLive = { live: {} };
   try { prevLive = JSON.parse(await readFile(U('mkt-live.json'), 'utf8')); } catch { /* first run */ }
+  // RESET_LIVE=1 discards the live layer and rebuilds it from the stored cut-off (used once, after the candle dating fix in yahoo.mjs).
+  if (process.env.RESET_LIVE === '1') prevLive = { live: {} };
 
   const storedD = {}, storedM = {}, live = {}, problems = [];
   for (const p of INSTRUMENTS) {
