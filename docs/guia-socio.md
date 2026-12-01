@@ -1,6 +1,6 @@
 # Guía para el socio · TFX Macro Intelligence Terminal
 
-Estado al 29 de noviembre de 2026. Este documento explica qué es la terminal, cómo funciona, todo lo que se ha hecho desde el inicio y cómo trabajar en ella entre los dos, con Claude Code o a mano. Si solo tienes cinco minutos, lee la sección 1 y la 6.
+Estado al 1 de diciembre de 2026. Este documento explica qué es la terminal, cómo funciona, todo lo que se ha hecho desde el inicio y cómo trabajar en ella entre los dos, con Claude Code o a mano. Si solo tienes cinco minutos, lee la sección 1 y la 6.
 
 ## 1. En dos minutos
 
@@ -79,6 +79,7 @@ data/                 los datos que lee la página (casi todos automáticos)
   tv-config.json        lista fija de canales de TV (la edita el administrador)
 scripts/<fuente>/     un proceso por fuente: core.mjs (cálculo puro) + update.mjs (descarga y escritura)
 scripts/dev/serve.mjs servidor local para probar antes de publicar
+scripts/dev/check-css.mjs  revisa que los estilos no tengan fragmentos sueltos
 .github/workflows/    los 7 procesos automáticos
 reports/              biblioteca de reportes (entrada/, diarios/, semanales/, bancarios/)
 docs/                 documentación (esta guía, arquitectura, decisiones, historial)
@@ -128,6 +129,8 @@ FRED (Reserva Federal de St. Louis) para casi todo lo macro, CFTC para el COT, B
 | 13-nov-2026 | [PR 13](https://github.com/tfxcapitalmx-cmyk/tfxbasket/pull/13)–[PR 14](https://github.com/tfxcapitalmx-cmyk/tfxbasket/pull/14): **TV** con 12 canales fijos, notas y panel de contexto; proceso que encuentra el video en vivo de cada canal (YouTube bloquea a los servidores de GitHub y se resolvió leyendo la página bloqueada). |
 | 14-nov-2026 | [PR 15](https://github.com/tfxcapitalmx-cmyk/tfxbasket/pull/15): la interfaz deja de mostrar fuentes («Terminal conectada»); las explicaciones de Mercado pasan a botones «¿Cómo funciona?»; la interfaz se dibuja un 15 % más pequeña. |
 | 15 al 29-nov-2026 | Operación automática diaria (los commits «datos: …» de los procesos). Se subió el primer reporte a la biblioteca. |
+| 29-nov-2026 | [PR 16](https://github.com/tfxcapitalmx-cmyk/tfxbasket/pull/16): esta guía, `CLAUDE.md` preparado para trabajar entre dos y el servidor local dentro del repositorio. |
+| 1-dic-2026 | [PR 17](https://github.com/tfxcapitalmx-cmyk/tfxbasket/pull/17): gráfico **Largo / corto** de Posicionamiento rediseñado (separación entre barras, degradado, promedio de 4 semanas, recuadro en la semana actual y animación). Se recuperan el verde y el rojo del **tema claro**, que faltaban desde el 13-nov por un fragmento suelto de CSS; `scripts/dev/check-css.mjs` lo detecta antes de publicar. |
 
 El detalle de cada cambio está en `docs/changelog.md` y el porqué de cada decisión en `docs/decisions.md`. En GitHub, la pestaña *Pull requests* (filtro *Closed*) muestra cada entrega con su descripción y sus pruebas.
 
@@ -153,7 +156,7 @@ No necesita la clave de FRED, cron-job.org ni Netlify: todo eso ya corre solo.
 ### 6.3 Flujo de un cambio
 
 1. **Traer lo último**: `git checkout main` y `git pull`. Los procesos automáticos suben datos a `main` varias veces al día.
-2. **Pedir el cambio a Claude** con claridad: qué módulo, qué se ve hoy, qué se quiere ver. Claude crea una rama, edita, prueba en local y revisa los 14 módulos.
+2. **Pedir el cambio a Claude** con claridad: qué módulo, qué se ve hoy, qué se quiere ver. Claude crea una rama, edita, prueba en local y revisa los 14 módulos (si toca estilos, también corre `node scripts/dev/check-css.mjs` y revisa el tema claro).
 3. **Pull request.** Claude abre un PR en GitHub con la descripción y lo que probó. Cloudflare publica una **vista previa** del PR (el enlace aparece en el PR) para verla antes de que llegue a producción.
 4. **Revisión y fusión.** Por regla del proyecto, a `main` solo se llega con aprobación. Se fusiona desde GitHub (botón *Merge pull request*) o pidiéndoselo a Claude. Producción se actualiza en uno o dos minutos.
 5. **Registro.** Cada cambio relevante se anota en `docs/changelog.md` (Claude lo hace como parte del PR).

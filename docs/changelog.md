@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-01 — Posicionamiento: gráfico Largo / corto rediseñado y colores del tema claro restaurados
+- **Largo / corto** (Posicionamiento): separación entre barras ajustada al ancho que le toca a cada una (sin separación cuando las barras miden pocos píxeles, como en 10 años o Todo); degradado vertical que se intensifica cerca de la frontera largo/corto y se desvanece hacia los extremos; línea clara en la frontera de cada semana; bordes redondeados; **línea dorada con el promedio de 4 semanas** (calculado con el historial completo, así empieza completa); **recuadro dorado en la semana actual**; animación de entrada escalonada (barras y línea crecen de izquierda a derecha; desactivada con "reducir movimiento"); al pasar el ratón la semana se resalta en color sólido. Leyenda, tooltip y lectura fijada con colores sólidos y en orden Largo, Corto, Promedio. Su "¿Cómo funciona?" explica la línea y el recuadro. Código: `poA`, `poMix`, `poGrad` y el plugin `POLS` en `assets/app.js`.
+- **Arreglo:** desde el 13-nov el **tema claro** no tenía verde ni rojo (`--gain` / `--loss` vacíos) en toda la terminal: al quitar los estilos viejos de TV quedó suelta la segunda línea de una regla de dos líneas, y ese fragmento anulaba en silencio la regla siguiente, que define esos colores. Se eliminó el fragmento. Nuevo `scripts/dev/check-css.mjs` para detectar fragmentos sueltos y llaves desbalanceadas (detecta el error en la versión anterior y pasa con la actual).
+
 ## 2026-11-29 — Guía para el socio y servidor local en el repositorio
 - `docs/guia-socio.md`: propósito, módulos, arquitectura, procesos automáticos, cuentas, historia completa del proyecto, forma de trabajar entre dos con Claude Code, mantenimiento manual, riesgos y glosario.
 - `CLAUDE.md`: sección Equipo (dos propietarios con su propio Claude Code; `git pull` antes de empezar; qué archivos de `data/` se editan a mano) y la aprobación de `main` por uno de los propietarios.
