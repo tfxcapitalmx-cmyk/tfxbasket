@@ -36,13 +36,15 @@ Seis grupos en el menú superior y catorce módulos.
 | Contexto | Gráficos | Historial de cada indicador con fases del ciclo, comparaciones y zoom | Mensual |
 | Catalizadores | Catalizador | Agenda de datos de alto impacto con consenso, escenarios y estudio de evento | Varias veces al día |
 | Catalizadores | Modelos | *Nowcast*: pronóstico propio de CPI, core CPI, PPI, core PPI y NFP (regresión, ARIMA, GARCH, Monte Carlo) | Tras cada dato |
-| Mercado | DoR (Distribución de retorno) | Distribución histórica de retornos y rangos: niveles de stop y objetivo por percentil, ATRP, matriz de instrumentos | Diario |
-| Mercado | Posicionamiento | Informe COT de 9 divisas, oro y plata: hacia dónde apuestan los fondos, qué tan extremo está y qué pasó después de extremos parecidos | Semanal (viernes) |
-| Mercado | Carry | Dirección del swap por par según las tasas de los bancos centrales | Diario |
-| Mercado | Volatilidad | Movimiento esperado del S&P 500 según el VIX y su relación con el índice | Diario |
-| Mercado | Estacionalidad | Comportamiento histórico de cada mes por instrumento, con prueba estadística | Diario |
+| Mercado | DoR (Distribución de retorno) | Distribución histórica de retornos y rangos: niveles de stop y objetivo por percentil, ATRP y matriz de los 35 instrumentos, con filtro por categoría | Diario |
+| Mercado | Posicionamiento | Informe COT de los 35 instrumentos (divisas, oro, plata, petróleo, índices y VIX): hacia dónde apuestan los fondos, qué tan extremo está y qué pasó después de extremos parecidos | Semanal (viernes) |
+| Mercado | Carry | Dirección del swap de los 28 pares de divisas según las tasas de los bancos centrales; índices, VIX, metales y petróleo salen como «No aplica» (no hay diferencial de tasas) | Diario |
+| Mercado | Volatilidad | Movimiento esperado del S&P 500 según el VIX y su relación con el índice, y régimen de volatilidad (expansión, normal o contracción) de cada uno de los 35 instrumentos | Diario |
+| Mercado | Estacionalidad | Comportamiento histórico de cada mes en los 35 instrumentos, con prueba estadística | Diario |
 | Reportes | Reportes | Biblioteca de reportes diarios, semanales y bancarios, con lector integrado | Al subir un archivo |
 | TV | TV | 12 canales en vivo (Bloomberg, Yahoo Finance, Schwab, Fox Business, Negocios TV, Reuters, Sky News, CNA, Euronews, DW, France 24, Al Jazeera) con notas y contexto de mercado | Cada 30 minutos |
+
+**Instrumentos y categorías.** Las cinco secciones de Mercado cubren los mismos 35 instrumentos (28 pares de divisas, oro, plata, petróleo, US30, NAS100, SPX500 y VIX) y los agrupan igual: Divisas mayores, Divisas menores, Índices y Materias primas. La excepción es Carry, que solo calcula divisas porque necesita dos tasas de interés.
 
 Extras repartidos por la terminal: buscador rápido (Ctrl + K o la tecla «/»), gráfico de TradingView al instante desde Mercado, gráficos con zoom, lectura fijada al hacer clic y ventana ampliada, tema claro y oscuro, y versión para celular con barra inferior.
 
@@ -80,6 +82,7 @@ data/                 los datos que lee la página (casi todos automáticos)
 scripts/<fuente>/     un proceso por fuente: core.mjs (cálculo puro) + update.mjs (descarga y escritura)
 scripts/dev/serve.mjs servidor local para probar antes de publicar
 scripts/dev/check-css.mjs  revisa que los estilos no tengan fragmentos sueltos
+scripts/markets/yahoo.mjs, backfill.mjs  velas de Yahoo (fechas y cierres de FX corregidos) e historial de los 10 pares que no venían en el archivo original
 .github/workflows/    los 7 procesos automáticos
 reports/              biblioteca de reportes (entrada/, diarios/, semanales/, bancarios/)
 docs/                 documentación (esta guía, arquitectura, decisiones, historial)
@@ -93,8 +96,8 @@ _headers, netlify.toml  configuración de hosting (Netlify queda congelado, no b
 |---|---|---|---|
 | Puntaje macro | `macro.yml` | Puntaje, curva, tarjetas, ciclo, gráficos, DoR macro, agenda del Catalizador y nowcast (`macro.json`, `charts.json`, `dist.json`, `calendar.json`, `nowcast.json`) | Lun–vie tras los datos de 8:30 y 10:00 NY y al cierre; también al editar `manual.json` |
 | Carry | `carry.yml` | Tasas de bancos centrales y swap por par (`carry.json`) | Lun–vie 11:00 NY |
-| Mercados | `markets.yml` | Velas diarias, Volatilidad y Estacionalidad (`mkt-live.json`, `vol.json`, `seas.json`) | Lun–vie tras el cierre de NY |
-| COT CFTC | `cot.yml` | Posicionamiento (`cot.json`) | Viernes 15:45 NY, con reintentos |
+| Mercados | `markets.yml` | Velas diarias de los 35 instrumentos, Volatilidad y Estacionalidad (`mkt-live.json`, `vol.json`, `seas.json`) | Lun–vie tras el cierre de NY |
+| COT CFTC | `cot.yml` | Posicionamiento: 16 mercados del COT (`cot.json`) | Viernes 15:45 NY, con reintentos |
 | Reportes | `reports.yml` | Clasifica lo que llega a `reports/entrada/` y arma `reports.json` | Al subir un reporte |
 | TV en vivo | `tv.yml` | Qué video transmite cada canal (`tv.json`) | Cada 30 minutos |
 | Vigilante | `watchdog.yml` | Revisa que nada se atrase; si algo se atrasa abre o actualiza el *issue* «Vigilante: datos atrasados en la terminal» | Diario |
@@ -105,7 +108,7 @@ Reglas comunes: si una fuente falla o un dato no pasa la validación, **no se es
 
 ### 4.4 Fuentes de datos (internas, no se muestran en pantalla)
 
-FRED (Reserva Federal de St. Louis) para casi todo lo macro, CFTC para el COT, BIS para las tasas de bancos centrales, Yahoo Finance para las velas diarias, ForexFactory para el consenso de la agenda y YouTube para la TV. ISM, Universidad de Michigan y Conference Board se capturan a mano. Licencias y riesgos en `docs/data-sources.md`.
+FRED (Reserva Federal de St. Louis) para casi todo lo macro, CFTC para el COT (informe de futuros financieros para divisas, índices y VIX; informe desagregado para oro, plata y petróleo), BIS para las tasas de bancos centrales, Yahoo Finance para las velas diarias (y, desde el 1-dic-2026, para el historial de 10 pares: USDJPY, USDCHF, USDCAD, NZDUSD y 6 cruces, contrastado con los cruces guardados), ForexFactory para el consenso de la agenda y YouTube para la TV. ISM, Universidad de Michigan y Conference Board se capturan a mano. Licencias y riesgos en `docs/data-sources.md`.
 
 ### 4.5 Publicación y cuentas
 
@@ -132,6 +135,8 @@ FRED (Reserva Federal de St. Louis) para casi todo lo macro, CFTC para el COT, B
 | 29-nov-2026 | [PR 16](https://github.com/tfxcapitalmx-cmyk/tfxbasket/pull/16): esta guía, `CLAUDE.md` preparado para trabajar entre dos y el servidor local dentro del repositorio. |
 | 1-dic-2026 | [PR 17](https://github.com/tfxcapitalmx-cmyk/tfxbasket/pull/17): gráfico **Largo / corto** de Posicionamiento rediseñado (separación entre barras, degradado, promedio de 4 semanas, recuadro en la semana actual y animación). Se recuperan el verde y el rojo del **tema claro**, que faltaban desde el 13-nov por un fragmento suelto de CSS; `scripts/dev/check-css.mjs` lo detecta antes de publicar. |
 | 1-dic-2026 | [PR 18](https://github.com/tfxcapitalmx-cmyk/tfxbasket/pull/18): **oro y plata** (XAUUSD y XAGUSD) en Posicionamiento, con el COT del informe desagregado de la CFTC (categoría Managed Money) y el mismo historial que las divisas. |
+| 1-dic-2026 | [PR 19](https://github.com/tfxcapitalmx-cmyk/tfxbasket/pull/19): la escala del gráfico **Índice COT** deja margen arriba y abajo (el índice toca 0 y 100 muy seguido y la línea quedaba pegada al borde). |
+| 1-dic-2026 | [PR 20](https://github.com/tfxcapitalmx-cmyk/tfxbasket/pull/20): **los 35 instrumentos en las cinco secciones de Mercado**, con las mismas categorías. 10 pares más con precio (USDJPY, USDCHF, USDCAD, NZDUSD y 6 cruces) con historial desde 2003; COT de petróleo, US30, NAS100, SPX500 y VIX; Carry marca «No aplica» donde no hay diferencial de tasas; panel nuevo de volatilidad por instrumento. Se corrigieron las fechas y los cierres de las velas vivas de divisas (quedaban un día corridas en el horario de verano de Londres). |
 
 El detalle de cada cambio está en `docs/changelog.md` y el porqué de cada decisión en `docs/decisions.md`. En GitHub, la pestaña *Pull requests* (filtro *Closed*) muestra cada entrega con su descripción y sus pruebas.
 
@@ -196,6 +201,7 @@ Cómo editarla: abrir `data/manual.json` en GitHub → lápiz → cambiar `perio
 
 - **Canales de TV**: `data/tv-config.json` (instrucciones dentro del archivo). Antes de agregar un canal hay que comprobar que tenga directo activo y que permita incrustarse.
 - **Reportes**: botón «Subir reporte» en la sección Reportes (abre GitHub en `reports/entrada/`). Se clasifican solos en diarios, semanales o bancarios. Recordar que el repositorio es público.
+- **Agregar un instrumento a Mercado**: va en `YAHOO` (`scripts/markets/core.mjs`) con su historial en `data/markets.json`, su mercado COT en `MARKETS` (`scripts/cot/core.mjs`) y su categoría en `app.js` (`MKCOMMOD` / `MKINDEX`); las cinco secciones lo toman solas. Conviene pedírselo a Claude.
 - **Fechas del FOMC**: `scripts/calendar/fomc.json` cubre hasta marzo de 2027; agregar las de 2027 cuando la Fed las publique (a mediados de año). El vigilante avisa cuando quedan menos de 60 días.
 - **Token de cron-job.org**: renovarlo antes de que venza (≈ un año desde noviembre de 2026; `docs/disparador-externo.md`). Si vence, los procesos siguen corriendo con los horarios de GitHub, solo que con horas de retraso.
 - **Issue del vigilante**: si está abierto, dice exactamente qué dato se atrasó y qué hacer.
@@ -209,6 +215,7 @@ Cómo editarla: abrir `data/manual.json` en GitHub → lápiz → cambiar `perio
 **Riesgos conocidos:**
 - **TV:** YouTube bloquea a los servidores de GitHub; el proceso lee la versión bloqueada de la página. Si YouTube cambia ese formato, Yahoo Finance, Fox Business, Reuters, Schwab y Negocios TV mostrarán «video no disponible» al cambiar de programa. La salida estable sería la API oficial de YouTube con una clave gratuita guardada como secreto. Bloomberg usa un video fijo de YouTube (`QB5BNdBFujE`): si Bloomberg lo cambia, se actualiza en `tv-config.json`.
 - **Fuentes no oficiales:** Yahoo Finance y ForexFactory pueden cambiar o bloquear sin aviso; si pasa, la terminal conserva el último dato y el vigilante avisa.
+- **Velas de divisas de Yahoo:** su fecha y su «cierre» tienen dos particularidades que `scripts/markets/yahoo.mjs` corrige (la vela se fecha a medianoche de Londres y el cierre de divisas viene del día anterior). El historial de los 10 pares agregados sale de ahí y se contrasta con los cruces guardados; si Yahoo cambia ese comportamiento hay que revisar ese archivo.
 - **Repositorio público:** datos, código y reportes visibles para quien tenga el enlace.
 - **Zoom al 85 %:** la interfaz se reduce con CSS zoom y Chart.js tiene un ajuste para eso; código nuevo que use la posición del ratón debe tenerlo en cuenta (está anotado en `CLAUDE.md`).
 
@@ -238,6 +245,7 @@ Cómo editarla: abrir `data/manual.json` en GitHub → lápiz → cambiar `perio
 | Nowcast | Pronóstico propio del próximo dato antes de que se publique |
 | COT | Informe semanal de la CFTC con las posiciones en futuros por tipo de participante |
 | Índice COT | Dónde está el posicionamiento actual dentro de su rango (0 = lo más vendido, 100 = lo más comprado) |
+| Managed Money / Leveraged Funds | Los fondos especulativos (hedge funds y CTA) dentro del COT: Managed Money en el informe de materias primas (oro, plata, petróleo) y Leveraged Funds en el de futuros financieros (divisas, índices y VIX) |
 | DoR | Distribución de retorno: niveles de stop y objetivo según percentiles históricos |
 | ATRP | Rango verdadero promedio como porcentaje del precio; mide cuánto se mueve un instrumento |
 | Carry | Diferencia de tasas entre dos monedas; dice si mantener la posición paga o cuesta swap |

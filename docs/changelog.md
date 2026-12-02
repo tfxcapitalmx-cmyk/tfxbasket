@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-01 — Guía del socio y fuentes al día con los 35 instrumentos
+- `docs/guia-socio.md`: módulos de Mercado con su nueva cobertura, categorías compartidas, historia hasta el PR 20, cómo agregar un instrumento, el riesgo de las velas de divisas de Yahoo y el glosario (Managed Money / Leveraged Funds). `docs/data-sources.md`: COT de petróleo, índices y VIX, y el historial de 10 pares desde Yahoo.
+
 ## 2026-12-01 — Mercado: los 35 instrumentos en las cinco secciones, con las mismas categorías
 - **Categorías compartidas** (Divisas mayores, Divisas menores, Índices y Materias primas) en DoR, Posicionamiento, Carry, Volatilidad y Estacionalidad: los selectores de instrumento van agrupados por categoría y en el mismo orden (`MKCATS`, `mkCat`, `mkOptions` en `assets/app.js`). El VIX pasa de "Materias primas" a "Índices".
 - **10 pares más con precio** (USDJPY, USDCHF, USDCAD, NZDUSD, NZDJPY, NZDCHF, NZDCAD, CADJPY, CADCHF, CHFJPY), por lo que DoR, Estacionalidad y Posicionamiento ya cubren los 28 pares de Carry. Historia diaria desde 2003 (USDJPY desde 1996), semanal y mensual armadas a partir de ella: `scripts/markets/backfill.mjs`. Cada par se valida contra los dos cruces guardados de los que sale (USDJPY = EURJPY / EURUSD): mediana de diferencia 0.04-0.12 % en el cierre, y se corrigen o descartan los datos erróneos (aperturas y mechas imposibles según esos cruces; 2012-01-27, por ejemplo, traía un máximo de 1.22 en NZDUSD).
