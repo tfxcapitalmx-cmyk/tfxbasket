@@ -30,7 +30,7 @@ try{if(sessionStorage.getItem('tfx-intro'))document.documentElement.classList.ad
       <div class="lvl" id="lvl" role="group" aria-label="Nivel de detalle"><button type="button" data-lvl="simple">Simple</button><button type="button" data-lvl="pro">Pro</button></div>
     </div>
     <nav class="menu" id="menu" aria-label="Módulos de la sección">
-      <a href="#hoy">Hoy</a><a href="#resumen">Resumen</a><a href="#cuantitativo">Cuantitativo</a><a href="#ciclo">Ciclo</a><a href="#catalizador">Catalizador</a><a href="#modelos">Modelos</a><a href="#distribucion">DoR</a><a href="#posicion">Posicionamiento</a><a href="#carry">Carry</a><a href="#vol">Volatilidad</a><a href="#estacional">Estacionalidad</a><a href="#graficos">Gráficos</a><a href="#reportes">Reportes</a><a href="#tv">TV</a>
+      <a href="#hoy">Hoy</a><a href="#resumen">Resumen</a><a href="#cuantitativo">Cuantitativo</a><a href="#ciclo">Ciclo</a><a href="#catalizador">Catalizador</a><a href="#modelos">Modelos</a><a href="#distribucion">DoR</a><a href="#posicion">Posicionamiento</a><a href="#carry">Carry</a><a href="#vol">Volatilidad</a><a href="#estacional">Estacionalidad</a><a href="#sectores">Sectores</a><a href="#graficos">Gráficos</a><a href="#reportes">Reportes</a><a href="#tv">TV</a>
     </nav>
     <button type="button" class="tvwbtn" id="tvwBtn" hidden aria-label="Abrir un gráfico de TradingView" title="Gráfico rápido de TradingView"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16M6 8h3v7H6M15 3v18M15 7h3v9h-3"></path></svg><span>Gráfico TradingView</span></button>
     <button class="themebtn" id="themeBtn" type="button" aria-label="Cambiar a tema claro" title="Tema claro / oscuro"><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path></svg></button>
@@ -324,6 +324,26 @@ mq.addEventListener('change',sync);sync();})();
       <p class="cap">Retorno de cierre a cierre de cada mes. La columna Año es el compuesto de los doce meses.</p>
     </div>
   </section>
+  <section id="sectores">
+    <div class="sh">
+      <div class="sh-t"><span class="eyebrow">Mercado · EE.UU.</span><h2>Sectores</h2></div>
+      <span class="stamp" id="sxStamp"></span>
+    </div>
+    <div class="sx">
+      <div class="panel sx-list">
+        <div class="sx-head"><h3>Sectores de EE.UU.</h3><div class="filters"><button type="button" class="chip sm" id="sxCsv">Descargar</button></div></div>
+        <div class="scroll"><table id="sxTbl"></table></div>
+      </div>
+      <div class="panel sx-chart">
+        <div class="sx-ch-h"><h3>Rendimiento normalizado</h3></div>
+        <div class="filters" id="sxPer"></div>
+        <div class="sx-chips" id="sxChips"></div>
+        <div class="chart sx-cv"><canvas id="sxCv"></canvas></div>
+        <p class="cap" id="sxCap"></p>
+      </div>
+    </div>
+  </section>
+
   <section id="graficos">
     <div class="sh">
       <div class="sh-t"><h2 id="gxTitle">Gráficos</h2></div>
