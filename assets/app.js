@@ -862,6 +862,22 @@ function renderTV(){
   tv.hold=false;tvRail();tvBar();tvSide();tvLoad();tvLoopStart();
   clearInterval(tvTick);tvTick=setInterval(()=>{if(view!=='tv'){clearInterval(tvTick);return;}if(!document.hidden)tvCtx();},30000);
 }
+// ---------- Instrumentos y categorías ----------
+// Las cinco secciones de Mercado (DoR, Posicionamiento, Carry, Volatilidad y Estacionalidad) agrupan los instrumentos igual:
+// Divisas mayores (pares con USD), Divisas menores (cruces), Índices (incluye el VIX) y Materias primas (metales y petróleo).
+const MKCATS=[['maj','Divisas mayores'],['min','Divisas menores'],['idx','Índices'],['com','Materias primas']];
+const MKFIRST={maj:['EURUSD','GBPUSD','USDJPY','USDCHF','USDCAD','AUDUSD','NZDUSD'],idx:['SPX500','NAS100','US30','VIX'],com:['XAUUSD','XAGUSD','WTI']};
+const MKCOMMOD={XAUUSD:1,XAGUSD:1,WTI:1,XBRUSD:1,BRENT:1,XPTUSD:1,NGAS:1};
+const MKINDEX={US30:1,NAS100:1,SPX500:1,VIX:1,GER40:1,UK100:1,JPN225:1,US2000:1};
+const mkKind=p=>MKCOMMOD[p]?'C':MKINDEX[p]?'I':(/^[A-Z]{6}$/.test(p)?'F':(/^(US|NAS|SPX|GER|UK|JPN|VIX)/.test(p)?'I':'C'));
+const mkCat=p=>{const k=mkKind(p);return k==='F'?(/USD/.test(p)?'maj':'min'):k==='I'?'idx':'com';};
+// Dentro de cada categoría van primero los de la lista MKFIRST (en ese orden) y luego el resto, alfabético.
+const mkSort=ps=>{const rk=p=>{const i=(MKFIRST[mkCat(p)]||[]).indexOf(p);return i<0?999:i;};return ps.slice().sort((a,b)=>rk(a)-rk(b)||a.localeCompare(b));};
+// Todos los instrumentos en orden: por categoría y, dentro de ella, mkSort.
+const mkOrder=ps=>MKCATS.flatMap(([k])=>mkSort(ps.filter(p=>mkCat(p)===k)));
+// <option> de un selector de instrumentos, agrupados por categoría.
+const mkOptions=(ps,sel)=>MKCATS.map(([k,l])=>{const L=mkSort(ps.filter(p=>mkCat(p)===k));
+  return L.length?`<optgroup label="${l}">${L.map(p=>`<option value="${p}"${p===sel?' selected':''}>${p}</option>`).join('')}</optgroup>`:'';}).join('');
 // ---------- Posicionamiento (COT) ----------
 let po=Object.assign({p:'EURUSD',w:'5',nb:52,tf:'D',ix:52,tab:'rel',cmp:'mapa',cc:'b'},store.get('po',{})),poC={};
 const POIX=[[26,'26 sem'],[52,'52 sem'],[156,'3 años']];
@@ -905,11 +921,17 @@ const poK=n=>Math.abs(n)>=1000?(n/1000).toFixed(1)+'K':String(n);
 const poSg=n=>(n>0?'+':n<0?'−':'')+poK(Math.abs(n));
 function poPairs(){
   const C=S.pos&&S.pos.ccy;if(!C)return[];
-  return (typeof MKSEED!=='undefined'?MKSEED.pairs():[]).filter(p=>/^[A-Z]{6}$/.test(p)&&C[p.slice(0,3)]&&C[p.slice(3)]).sort();
+  return mkOrder((typeof MKSEED!=='undefined'?MKSEED.pairs():[]).filter(p=>{const [b,q]=poLegs(p);return C[b]&&C[q];}));
 }
-// Oro y plata (XAU, XAG) salen del informe de materias primas: ahí los fondos especulativos se llaman Managed Money
-// y no hay categoría de gestores de activos. Se cotizan en dólares, así que XAUUSD se lee igual que EURUSD.
-const poMetal=X=>!!X&&X.tipo==='metal';
+// Cada instrumento del terminal se lee contra el dólar con el mercado COT de su propio contrato: un par FX son sus dos monedas;
+// el oro y la plata usan XAU y XAG; el petróleo, los índices y el VIX usan su símbolo. Todos se leen como "XXX contra USD".
+const POCOT={XAUUSD:'XAU',XAGUSD:'XAG'};
+const poLegs=p=>/^[A-Z]{6}$/.test(p)&&!POCOT[p]?[p.slice(0,3),p.slice(3)]:[POCOT[p]||p,'USD'];
+const poFx=p=>/^[A-Z]{6}$/.test(p)&&!POCOT[p];
+// Oro, plata y petróleo salen del informe de materias primas: ahí los fondos especulativos se llaman Managed Money
+// y no hay categoría de gestores de activos. Los índices y el VIX salen del informe financiero, como las divisas.
+const poDis=X=>!!X&&X.cat==='Managed Money';   // informe de materias primas (oro, plata, petróleo): sin gestores de activos
+const poOtro=X=>!!X&&X.tipo!=='divisa';
 const poCat=X=>(X&&X.cat)||'Leveraged Funds';
 function poFmtD(n){const s=String(n);return s.slice(6,8)+'/'+s.slice(4,6)+'/'+s.slice(2,4);}
 function poFmtW(n){const s=String(n);return s.slice(6,8)+'/'+s.slice(4,6);}
@@ -997,15 +1019,16 @@ function renderPos(){
   if(!POTABS.some(t=>t[0]===po.tab))po.tab='rel';
   if(!POCMP.some(t=>t[0]===po.cmp))po.cmp='mapa';
   if(po.cc!=='q')po.cc='b';
-  const b=po.p.slice(0,3),q=po.p.slice(3),B=C[b],Q=C[q],re=()=>{sv();renderPos();};
-  const pickCcy=c=>{const hit=PL.find(p=>p.slice(0,3)===c&&p.slice(3)==='USD')||PL.find(p=>p.slice(0,3)===c)||PL.find(p=>p.slice(3)===c);if(hit){po.p=hit;re();}};
+  const [b,q]=poLegs(po.p),B=C[b],Q=C[q],re=()=>{sv();renderPos();};
+  const pickCcy=c=>{const hit=PL.find(p=>poLegs(p)[0]===c&&poLegs(p)[1]==='USD')||PL.find(p=>poLegs(p)[0]===c)||PL.find(p=>poLegs(p)[1]===c);if(hit){po.p=hit;re();}};
+  const prDe=poFx(po.p)?'del par':'de '+po.p,prA=poFx(po.p)?'al par':'a '+po.p;
   // El informe es del martes y se publica el viernes; tras un viernes sin publicar (+ margen de festivo) se marca.
   const Zm=Z.meta||{},age=Math.floor((Date.now()-Date.parse(Z.asof+'T00:00:00Z'))/864e5);
   $('poStamp').innerHTML=`Informe del ${Z.asof}`+(Zm.next_publish_est?` · próximo ≈ ${Zm.next_publish_est}`:'')
     +(age>13?' · <b style="color:var(--loss)">desactualizado</b>':'');
-  $('poPair').innerHTML=PL.map(p=>`<option value="${p}"${p===po.p?' selected':''}>${p}</option>`).join('');
+  $('poPair').innerHTML=mkOptions(PL,po.p);
   $('poPair').onchange=e=>{po.p=e.target.value;re();};
-  chipset($('poQuick'),['EURUSD','GBPUSD','AUDUSD','USDJPY','EURJPY','EURGBP','XAUUSD','XAGUSD'].filter(x=>PL.indexOf(x)>=0).map(x=>({id:x,label:x})),po.p,id=>{po.p=id;re();},'chip sm');
+  chipset($('poQuick'),['EURUSD','GBPUSD','USDJPY','AUDUSD','USDCAD','XAUUSD','XAGUSD','WTI','SPX500','NAS100'].filter(x=>PL.indexOf(x)>=0).map(x=>({id:x,label:x})),po.p,id=>{po.p=id;re();},'chip sm');
   chipset($('poWin'),POW.map(([k,l])=>({id:k,label:l})),po.w,id=>{po.w=id;re();},'chip sm');
 
   const g=css('--gain'),l=css('--loss'),mu=css('--muted'),ac=css('--accent'),ln=css('--line'),ink=css('--ink');
@@ -1015,12 +1038,12 @@ function renderPos(){
   const A=poAlign(B,Q),nA=A.d.length,ix=poIndex(A.rel,po.ix),ixw=POIX.find(x=>x[0]===po.ix)[1],P=poPx(po.p);
   const relNow=A.rel[nA-1],ixNow=ix[nA-1],fl4=+(relNow-A.rel[nA-5]).toFixed(2),fl1=+(relNow-A.rel[nA-2]).toFixed(2);
   const zone=ixNow>=80?'hi':ixNow<=20?'lo':'mid';
-  const read=zone==='hi'?(fl4<0?['lo','Compra saturada y saliendo',`Los fondos venden ${b} desde un extremo comprador: los cierres pueden acelerar una caída del par.`]
+  const read=zone==='hi'?(fl4<0?['lo','Compra saturada y saliendo',`Los fondos venden ${b} desde un extremo comprador: los cierres pueden acelerar una caída ${prDe}.`]
                                 :['md','Compra saturada, aún comprando','La tendencia sigue alimentada, pero queda poco comprador nuevo: si gira, suele ser brusco. Tamaño menor.'])
-    :zone==='lo'?(fl4>0?['hi','Venta saturada y cubriendo',`Los fondos recompran ${b} desde un extremo vendedor: la cobertura de cortos puede impulsar al par.`]
+    :zone==='lo'?(fl4>0?['hi','Venta saturada y cubriendo',`Los fondos recompran ${b} desde un extremo vendedor: la cobertura de cortos puede impulsar ${prA}.`]
                         :['md','Venta saturada, aún vendiendo','La presión vendedora sigue, pero queda poco vendedor nuevo: cuidado con rebotes violentos. Tamaño menor.'])
-    :['md','Sin extremo','El posicionamiento no limita al par en ninguna dirección: manda el flujo y el resto del análisis macro.'];
-  const fav=v=>v>0?b:v<0?q:'nadie',wl=(POW.find(w=>w[0]===po.w)||['','5 años'])[1].toLowerCase(),wlab=po.w==='all'?'toda la muestra':wl;
+    :['md','Sin extremo',`El posicionamiento no limita ${poFx(po.p)?'al par':'a '+po.p} en ninguna dirección: manda el flujo y el resto del análisis macro.`];
+  const sgl=!poFx(po.p)&&!POCOT[po.p],fav=v=>v>0?(sgl?'largos':b):v<0?(sgl?'cortos':q):'nadie',wl=(POW.find(w=>w[0]===po.w)||['','5 años'])[1].toLowerCase(),wlab=po.w==='all'?'toda la muestra':wl;
   const sgp=(v,d=1)=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(d);
 
   // ---- resumen en 10 segundos ----
@@ -1039,8 +1062,8 @@ function renderPos(){
     +`<button type="button" class="po-ib" id="poGuideBtn" aria-expanded="false" aria-controls="poGuide"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7h.01"></path></svg><span>¿Cómo funciona?</span></button></div>`
     +`<div class="po-info" id="poGuide" hidden></div>`
     +`<div class="po-tiles">`
-    +`<div class="po-tile"><span class="po-tk">¿A qué apuestan los fondos?</span><div class="po-tv ${relNow>0?'gain':relNow<0?'loss':''}">${fav(relNow)}</div>`
-      +poSplit(b,B.now.shL)+poSplit(q,Q.now.shL)+`<span class="po-tn">% de contratos largos / cortos de ${poMetal(B)||poMetal(Q)?'cada lado del par':'cada divisa'}.</span></div>`
+    +`<div class="po-tile"><span class="po-tk">¿A qué apuestan los fondos?</span><div class="po-tv ${relNow>0?'gain':relNow<0?'loss':''}">${sgl?fav(relNow).replace(/^./,c=>c.toUpperCase()):fav(relNow)}</div>`
+      +poSplit(b,B.now.shL)+poSplit(q,Q.now.shL)+`<span class="po-tn">% de contratos largos / cortos de ${poFx(po.p)?'cada divisa':'cada lado del par'}.</span></div>`
     +`<div class="po-tile"><span class="po-tk">¿Qué tan extremo? · ${ixw}</span><div class="po-tv">${ixNow==null?'—':Math.round(ixNow)}<small>/100</small></div>${poGauge(ixNow)}`
       +`<span class="po-tn">${zone==='hi'?'Compra saturada (≥ 80).':zone==='lo'?'Venta saturada (≤ 20).':'Dentro del rango normal (20–80).'}</span></div>`
     +`<div class="po-tile"><span class="po-tk">¿Entran o salen? · 4 semanas</span><div class="po-tv ${fl4>0?'gain':fl4<0?'loss':''}">${fl4>0?'▲':fl4<0?'▼':'■'} ${sgp(fl4,2)}<small> pp</small></div>${poSpark(sp)}`
@@ -1048,12 +1071,12 @@ function renderPos(){
     +t4+`</div>`;
   poInfoWire('poGuideBtn','poGuide','guide',
     `<ul><li><b>Qué es.</b> El informe COT (Commitment of Traders): cuántos contratos de futuros tiene cada tipo de participante. Posiciones del martes, publicadas el viernes 15:30 (Nueva York).</li>`
-    +`<li><b>A quién seguimos.</b> <i>Leveraged Funds</i>: hedge funds y CTA, el dinero especulativo. En oro y plata, <i>Managed Money</i>: los mismos fondos dentro del informe de materias primas.</li>`
-    +`<li><b>Cómo se mide.</b> Neto (largos − cortos) ÷ contratos abiertos, para comparar mercados de distinto tamaño. El dólar usa el contrato USD Index; el oro y la plata, sus futuros en dólares (XAUUSD y XAGUSD).</li>`
+    +`<li><b>A quién seguimos.</b> <i>Leveraged Funds</i>: hedge funds y CTA, el dinero especulativo. En oro, plata y petróleo, <i>Managed Money</i>: los mismos fondos dentro del informe de materias primas.</li>`
+    +`<li><b>Cómo se mide.</b> Neto (largos − cortos) ÷ contratos abiertos, para comparar mercados de distinto tamaño. El dólar usa el contrato USD Index; el oro, la plata, el petróleo, los índices y el VIX, su propio contrato de futuros, leído contra el dólar.</li>`
     +`<li><b>Cómo usarlo.</b> Un extremo no es una señal de entrada: avisa que queda poco combustible de ese lado. Cambia el tamaño de la posición, no la dirección.</li></ul>`);
 
   // ---- gráfico principal en pestañas ----
-  $('poTabs').innerHTML=POTABS.map(([id,lb])=>`<button class="tab" role="tab" type="button" data-t="${id}" aria-selected="${po.tab===id}"${id==='am'&&!hasAm?` disabled title="${poMetal(B)||poMetal(Q)?'En oro y plata el informe no separa a los gestores de activos':'Sin datos de Asset Managers'}"`:''}>${lb}</button>`).join('');
+  $('poTabs').innerHTML=POTABS.map(([id,lb])=>`<button class="tab" role="tab" type="button" data-t="${id}" aria-selected="${po.tab===id}"${id==='am'&&!hasAm?` disabled title="${poDis(B)||poDis(Q)?'En oro, plata y petróleo el informe no separa a los gestores de activos':'Sin datos de Asset Managers'}"`:''}>${lb}</button>`).join('');
   $('poTabs').querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{po.tab=x.dataset.t;re();});
   const yrsW=po.w==='all'?0:+po.w,kW=yrsW?Math.min(yrsW*52,nA):nA,w0=nA-kW,lbW=A.d.slice(w0).map(poFmtD);
   const X=po.cc==='q'?Q:B,cc=X.ccy,ccOpts=()=>chipset($('poOpts'),[{id:'b',label:b},{id:'q',label:q}],po.cc,id=>{po.cc=id;re();},'chip sm');
@@ -1067,7 +1090,7 @@ function renderPos(){
       const pxW=A.d.slice(w0).map(d=>{if(!P)return null;const e=P.at(poMs(d));return e<0||P.t[e]-poMs(d)>4*864e5?null:P.px[e][4];});
       const rv=A.rel.slice(w0);
       T='Posición de los fondos vs precio';Sb=`${po.p} · ${wlab} · hoy ${sgp(relNow,2)} pp a favor de ${fav(relNow)}`;
-      I=`<p><b>Barras verdes:</b> los fondos apuestan a favor de ${b}. <b>Rojas:</b> a favor de ${q}. La línea es el precio (eje derecho).</p>`
+      I=`<p>${sgl?`<b>Barras verdes:</b> los fondos están netos largos en ${b}. <b>Rojas:</b> netos cortos.`:`<b>Barras verdes:</b> los fondos apuestan a favor de ${b}. <b>Rojas:</b> a favor de ${q}.`} La línea es el precio (eje derecho).</p>`
         +`<p><b>Lo que buscas:</b> barras que se estiran mientras el precio ya no avanza. Suele anticipar agotamiento.</p>`
         +(A.mode==='cross'?`<p class="po-mut">En cruces es la diferencia: neto/OI de ${b} menos el de ${q}.</p>`:A.mode==='quote'?`<p class="po-mut">Usa el contrato de ${q} con el signo invertido para leerlo en el sentido del par.</p>`:'');
       cfg={type:'bar',data:{labels:lbW,datasets:[
@@ -1109,7 +1132,7 @@ function renderPos(){
         {label:'Asset Managers',data:A.am.slice(w0),borderColor:mu,borderWidth:1.6,borderDash:[5,3],pointRadius:0,fill:false}]},
         options:opt({plugins:{tooltip:{callbacks:{label:i=>`${i.dataset.label}: ${i.raw>0?'+':''}${i.raw} pp`}}},
           scales:{x:xs,y:{grid:{color:ln},ticks:{color:mu,callback:v=>v+' pp'}}}})};
-      else Sb=poMetal(B)||poMetal(Q)?'En oro y plata el informe no separa a los gestores de activos (Asset Managers): compara a los fondos con las cuentas pequeñas en la última pestaña.':'Sin datos de Asset Managers en este archivo.';
+      else Sb=poDis(B)||poDis(Q)?'En oro, plata y petróleo el informe no separa a los gestores de activos (Asset Managers): compara a los fondos con las cuentas pequeñas en la última pestaña.':'Sin datos de Asset Managers en este archivo.';
       break;}
     case 'ls':{
       ccOpts();
@@ -1193,17 +1216,17 @@ function renderPos(){
   ['poZin','poZout','poZreset'].forEach(id=>$(id).disabled=!cfg);
 
   // ---- comparar divisas (y metales, si el archivo los trae) ----
-  const nMt=Object.values(C).filter(poMetal).length,nFx=Object.keys(C).length-nMt;
-  $('poCmpTabs').innerHTML=POCMP.map(([id,lb])=>`<button class="tab" role="tab" type="button" data-t="${id}" aria-selected="${po.cmp===id}">${id==='tabla'&&nMt?'Divisas y metales':lb}</button>`).join('');
+  const nOt=Object.values(C).filter(poOtro).length,nFx=Object.keys(C).length-nOt;
+  $('poCmpTabs').innerHTML=POCMP.map(([id,lb])=>`<button class="tab" role="tab" type="button" data-t="${id}" aria-selected="${po.cmp===id}">${id==='tabla'&&nOt?'Todos los mercados':lb}</button>`).join('');
   $('poCmpTabs').querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{po.cmp=x.dataset.t;re();});
   const body=$('poCmpBody');let CT='',CS='',CI='';
   if(po.cmp==='mapa'){
-    CT='Mapa de saturación';CS=`${nFx} divisas${nMt?` y ${nMt} metales`:''} · índice COT de 3 años · toca un punto para abrirlo`;
-    CI=`<p>Cada punto es una divisa${nMt?'; los rombos son el oro (XAU) y la plata (XAG)':''}. <b>Derecha:</b> compra saturada. <b>Izquierda:</b> venta saturada.</p>`
+    CT='Mapa de saturación';CS=`${nFx} divisas${nOt?` y ${nOt} mercados más`:''} · índice COT de 3 años · toca un punto para abrirlo`;
+    CI=`<p>Cada punto es una divisa${nOt?'; los rombos son el oro, la plata, el petróleo, los índices y el VIX':''}. <b>Derecha:</b> compra saturada. <b>Izquierda:</b> venta saturada.</p>`
       +`<p><b>Arriba:</b> los fondos compraron en las últimas 4 semanas. <b>Abajo:</b> vendieron. Las esquinas (extremo + flujo en contra) son las más interesantes.</p>`;
     body.innerHTML=`<div class="po-zoom po-zoom-r" role="group" aria-label="Zoom del mapa"><button type="button" id="poMzo" aria-label="Alejar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button><button type="button" id="poMzi" aria-label="Acercar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button><button type="button" id="poMzr" aria-label="Restablecer vista"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"></path></svg></button></div>`
       +`<div class="chart po-big"><canvas id="poCr"></canvas></div><div class="po-qlab"><span class="loss">← Venta saturada</span><span class="gain">Compra saturada →</span></div>`;
-    const pts=Object.values(C).map(Y=>{const iv=poIndex(Y.npoi,156);return {x:iv[iv.length-1],y:Y.now.d4,c:Y.ccy,m:poMetal(Y)};});
+    const pts=Object.values(C).map(Y=>{const iv=poIndex(Y.npoi,156);return {x:iv[iv.length-1],y:Y.now.d4,c:Y.ccy,m:poOtro(Y)};});
     if(window.Chart){
       poC.cr=new Chart($('poCr'),{type:'scatter',data:{datasets:[{data:pts,pointStyle:pts.map(p=>p.m?'rectRot':'circle'),
         pointRadius:pts.map(p=>(p.c===b||p.c===q?9:6)+(p.m?1:0)),pointHoverRadius:10,
@@ -1218,11 +1241,11 @@ function renderPos(){
       $('poMzi').onclick=mz(c=>c.zoom(1.3));$('poMzo').onclick=mz(c=>c.zoom(0.77));$('poMzr').onclick=mz(c=>c.resetZoom());
     }
   }else if(po.cmp==='tabla'){
-    CT=nMt?'Divisas y metales':'Todas las divisas';CS='De la más comprada a la más vendida (percentil de 5 años) · toca una fila para abrirla';
-    CI=`<p><b>Fondos:</b> % largo / corto de cada ${nMt?'divisa y metal':'divisa'}. <b>Extremo:</b> dónde está hoy el neto frente a los últimos 5 años (0 = lo más vendido, 100 = lo más comprado).</p>`
+    CT=nOt?'Todos los mercados':'Todas las divisas';CS='De la más comprada a la más vendida (percentil de 5 años) · toca una fila para abrirla';
+    CI=`<p><b>Fondos:</b> % largo / corto de cada ${nOt?'mercado':'divisa'}. <b>Extremo:</b> dónde está hoy el neto frente a los últimos 5 años (0 = lo más vendido, 100 = lo más comprado).</p>`
       +`<p>Las etiquetas marcan los extremos: arriba de 90 o debajo de 10.</p>`;
     const all=Object.values(C).sort((a,c2)=>c2.st['5'].pct-a.st['5'].pct);
-    body.innerHTML=`<div class="scroll"><table id="poMap"><thead><tr><th>${nMt?'Mercado':'Divisa'}</th><th>Fondos · largo / corto</th><th class="num">Neto / OI</th><th>Extremo · 5 años</th><th class="num">Semana</th><th>Lectura</th>`
+    body.innerHTML=`<div class="scroll"><table id="poMap"><thead><tr><th>${nOt?'Mercado':'Divisa'}</th><th>Fondos · largo / corto</th><th class="num">Neto / OI</th><th>Extremo · 5 años</th><th class="num">Semana</th><th>Lectura</th>`
       +(pro?'<th class="num">Largos</th><th class="num">Cortos</th><th class="num">z 5a</th>':'')+`</tr></thead><tbody>`
       +all.map(x=>{const p5=x.st['5'],lec=x.now.net>=0
           ?(p5.pct>=90?['lo','Largo extremo']:p5.pct>=75?['md','Largo cargado']:['','Largo en rango'])
@@ -1262,7 +1285,7 @@ function renderSeas(){
   const sv=()=>store.set('es',es);
   if(!Z.ins[es.p])es.p=Object.keys(Z.ins)[0];
   const I=Z.ins[es.p],MS=Z.ms,f2=x=>(x>0?'+':'')+x.toFixed(2)+'%',pc=x=>Math.round(x*100)+'%';
-  $('esPair').innerHTML=Object.keys(Z.ins).map(p=>`<option value="${p}"${p===es.p?' selected':''}>${p}</option>`).join('');
+  $('esPair').innerHTML=mkOptions(Object.keys(Z.ins),es.p);
   $('esPair').onchange=e=>{es.p=e.target.value;sv();renderSeas();};
   const wins=ESW.filter(([k])=>I.st[k]);
   if(!I.st[es.w])es.w=wins[wins.length-1][0];
@@ -1321,7 +1344,28 @@ function renderSeas(){
 
 }
 // ---------- Volatilidad ----------
-let vl=Object.assign({h:'d',c:'roll'},store.get('vl',{}));
+let vl=Object.assign({h:'d',c:'roll',i:'all'},store.get('vl',{}));
+// Régimen de volatilidad de todos los instrumentos de Mercado, por categoría (velas diarias: ATRP de 1 mes frente a 1 año).
+function vlInst(){
+  const el=$('vlInst');if(!el)return;
+  const all=typeof MK!=='undefined'&&MK.volRows?MK.volRows():[];
+  if(!all.length){el.innerHTML='';return;}
+  const cat=MKCATS.some(c=>c[0]===vl.i)?vl.i:'all',n=k=>k==='all'?all.length:all.filter(x=>x.g===k).length;
+  chipset($('fVlI'),[['all','Todos']].concat(MKCATS).map(([k,l])=>({id:k,label:`${l} ${n(k)}`})),cat,id=>{vl.i=id;store.set('vl',vl);vlInst();},'chip sm');
+  const by=Object.fromEntries(all.map(x=>[x.p,x])),reg=x=>x.ratio>1.15?['Expansión','hot']:x.ratio<0.85?['Contracción','cold']:['Normal','flat'];
+  const fp=(x,d=2)=>(x*100).toFixed(d)+'%';
+  const row=p=>{const x=by[p];
+    if(!x.r)return `<tr class="pick" data-p="${p}"><td><b>${p}</b></td><td class="num" colspan="6">Sin datos</td></tr>`;
+    const rg=reg(x);
+    return `<tr class="pick" data-p="${p}"><td><b>${p}</b></td><td class="num${x.stale?' loss':''}">${x.px.toLocaleString('es-MX',{minimumFractionDigits:x.dec,maximumFractionDigits:x.dec})}</td>`
+      +`<td class="num ${x.chg==null?'':x.chg>=0?'gain':'loss'}">${x.chg==null?'—':(x.chg>=0?'+':'')+fp(x.chg)}</td><td class="num">${fp(x.a0)}</td><td class="num">${fp(x.a2)}</td>`
+      +`<td class="num">×${x.ratio.toFixed(2)}</td><td><span class="is ${rg[1]}">${rg[0]}</span></td></tr>`;};
+  const body=MKCATS.filter(([k])=>cat==='all'||cat===k).map(([k,l])=>{const L=mkSort(all.filter(x=>x.g===k).map(x=>x.p));
+    return L.length?(cat==='all'?`<tr class="grp"><td colspan="7">${l}</td></tr>`:'')+L.map(row).join(''):'';}).join('');
+  el.innerHTML=`<thead><tr><th>Instrumento</th><th class="num">Último cierre</th><th class="num">Día</th><th class="num">ATRP 1 mes</th><th class="num">ATRP 1 año</th><th class="num">Razón</th><th>Régimen</th></tr></thead><tbody>${body}</tbody>`;
+  el.querySelectorAll('tr.pick').forEach(tr=>tr.onclick=()=>{MK.pick(tr.dataset.p);dorMode='mercados';store.set('dormode','mercados');go('distribucion');});
+  $('vlInstCap').textContent='ATRP = rango verdadero medio como porcentaje del precio, en velas diarias. La razón compara el último mes con el último año: arriba de ×1.15 el instrumento se mueve más de lo habitual (expansión) y debajo de ×0.85, menos (contracción). Toca una fila para abrir su distribución de retornos.';
+}
 const VLH={d:['Diario',Math.sqrt(252),'1 sesión'],w:['Semanal',Math.sqrt(52),'5 sesiones'],
            m:['Mensual',Math.sqrt(12),'1 mes'],y:['Anual',1,'12 meses']};
 function renderVol(){
@@ -1330,6 +1374,7 @@ function renderVol(){
   const f2=x=>x.toFixed(2),pc=x=>Math.round(x*100)+'%';
   const bk=V.buckets.find(b=>{const [lo,hi]=({'<12':[0,12],'12-15':[12,15],'15-20':[15,20],'20-25':[20,25],'25-30':[25,30],'30-40':[30,40],'>40':[40,1e9]})[b.lab];return V.vix>=lo&&V.vix<hi;})||V.buckets[V.buckets.length-1];
   $('vlStamp').textContent='VIX y S&P al '+V.asof.split('-').reverse().join('-');
+  vlInst();
   const sig=V.vix/Math.sqrt(252);
   $('vlKpis').innerHTML=
      fact('VIX',f2(V.vix),`Volatilidad implícita a 30 días · tramo ${bk.lab}`)
@@ -1432,9 +1477,13 @@ function renderCarry(){
       <td class="num ${x.diff>0?'gain':x.diff<0?'loss':''}"><b>${sg(x.diff)} pp</b></td>
       <td><span class="cydir ${d}">${x.diff>0?'Comprar':x.diff<0?'Vender':'Ninguna'}</span></td></tr>`;};
   const sec=(lab,L)=>`<tr class="grp"><td colspan="5">${lab}</td></tr>`+L.map(row).join('');
+  // Índices y materias primas no tienen dos tasas que restar: se listan sin carry en lugar de omitirlos.
+  const oth=typeof MKSEED!=='undefined'?mkOrder(MKSEED.pairs().filter(p=>mkKind(p)!=='F')):[];
+  const nrow=p=>`<tr><td><b>${p}</b><span class="sub">${(MKCATS.find(c=>c[0]===mkCat(p))||[])[1]||''}</span></td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td><span class="cydir none">No aplica</span></td></tr>`;
+  const othRows=oth.length?`<tr class="grp"><td colspan="5">Índices y materias primas · sin diferencial de tasas</td></tr>`+oth.map(nrow).join(''):'';
   $('cyPairs').innerHTML=`<thead><tr><th>Par</th><th class="num">Tasa base</th><th class="num">Tasa cotizada</th><th class="num">Diferencial</th><th>Swap positivo</th></tr></thead><tbody>`
-    +sec('Mayores · contra el dólar',grp('Mayor'))+sec('Menores · cruces',grp('Menor'))+'</tbody>';
-  $('cyNote').innerHTML=`<b>Cómo leerla.</b> Si la tasa de política de la moneda base supera a la de la cotizada, el swap es positivo al <b>comprar</b>; si manda la cotizada, al <b>vender</b>. Es el diferencial bruto entre bancos centrales: tu bróker aplica margen, y un diferencial pequeño puede cobrar negativo en ambos sentidos. Confirma la tabla de swaps del símbolo antes de dimensionar.`;
+    +sec('Divisas mayores · contra el dólar',grp('Mayor'))+sec('Divisas menores · cruces',grp('Menor'))+othRows+'</tbody>';
+  $('cyNote').innerHTML=`<b>Cómo leerla.</b> Si la tasa de política de la moneda base supera a la de la cotizada, el swap es positivo al <b>comprar</b>; si manda la cotizada, al <b>vender</b>. Es el diferencial bruto entre bancos centrales: tu bróker aplica margen, y un diferencial pequeño puede cobrar negativo en ambos sentidos. Confirma la tabla de swaps del símbolo antes de dimensionar. <b>Índices y materias primas:</b> no hay un diferencial de tasas entre dos monedas, así que no hay carry de este tipo; su costo de mantener la posición depende del financiamiento, los dividendos o la curva de futuros y lo fija el bróker.`;
 }
 // ---------- Mesa de Volatilidad ----------
 /* ============================================================
@@ -1607,15 +1656,14 @@ const MKSEED=(function(){
    Mesa de Volatilidad — interfaz
    ============================================================ */
 const MK=(function(){
-  const COMMOD={XAUUSD:1,XAGUSD:1,WTI:1,XBRUSD:1,BRENT:1,XPTUSD:1,NGAS:1};
-  const INDEX={US30:1,NAS100:1,SPX500:1,GER40:1,UK100:1,JPN225:1,US2000:1};
-  const GRPS=[['all','Todos'],['maj','Divisas mayores'],['min','Divisas menores'],['idx','Índices'],['com','Materias primas']];
+  const GRPS=[['all','Todos']].concat(MKCATS);
   const GRPL={maj:'Divisa mayor',min:'Divisa menor',idx:'Índice',com:'Materia prima'};
   const TABS=[['niveles','Niveles'],['atrp','ATRP'],['cc','DoR C-C'],['hl','DoR H-L'],['pct','Percentiles'],['matriz','Matriz'],['pips','Pips'],['datos','Actualizar datos']];
   const INCID=[
     'FX (18 cruces EUR, AUD y GBP), XAUUSD, XAGUSD, WTI, US30, NAS100 y SPX500 con datos al 12-10-2026 (VIX y SPX500 diario al 16-10-2026).',
     'Desde esa fecha las velas se extienden solas cada día hábil. Índices y VIX coinciden exactamente con el histórico; FX difiere ~0.1 % en el cierre (otro corte horario) y WTI, oro y plata ~0.3-0.6 % (se usan futuros continuos, no spot).',
     'US30 diario: el archivo original terminaba el 31-10-2025; el hueco hasta hoy se cubre solo.',
+    'USDJPY, USDCHF, USDCAD, NZDUSD, NZDJPY, NZDCHF, NZDCAD, CADJPY, CADCHF y CHFJPY se agregaron el 1-12-2026 con historia diaria desde 2003 (USDJPY desde 1996) y las series semanal y mensual armadas a partir de ella. Sus velas se contrastaron con los cruces guardados (el cierre difiere ~0.1 %, otro corte horario) y se corrigieron los datos erróneos.',
     'XAUUSD y XAGUSD semanal y mensual empiezan en febrero de 2006: antes de esa fecha el archivo trae velas inválidas (Máximo y Mínimo iguales al Cierre).',
     'US30 mensual: el archivo traía 68 velas duplicadas; se dejó una por mes.',
     'Las series semanales y mensuales anteriores a ~1990 traen velas planas (Apertura = Máximo = Mínimo = Cierre). Inflan el tramo «Igual a 0.00%» del H-L y bajan su media.'
@@ -1635,7 +1683,7 @@ const MK=(function(){
   const fp=(x,d)=>(x==null||isNaN(x))?'—':(x*100).toFixed(d==null?2:d)+'%';
   const fx=(x,d)=>(x==null||isNaN(x))?'—':x.toFixed(d==null?4:d);
   const fdate=ymd=>{const s=String(ymd);return s.slice(6,8)+'-'+s.slice(4,6)+'-'+s.slice(0,4);};
-  const kind=p=>COMMOD[p]?'C':INDEX[p]?'I':(/^[A-Z]{6}$/.test(p)?'F':(/^(US|NAS|SPX|GER|UK|JPN)/.test(p)?'I':'C'));
+  const kind=mkKind;
   const priceDec=(p,px)=>{const k=kind(p);if(k==='F')return /JPY$/.test(p)||px>20?3:5;if(k==='I')return 2;return px<10?4:px<100?3:2;};
   const pipSize=(p,px)=>kind(p)==='F'?(/JPY$/.test(p)||px>20?0.01:0.0001):1;
   const dist=(p,px,d)=>{const k=kind(p),a=Math.abs(d);
@@ -1644,7 +1692,7 @@ const MK=(function(){
     return '$'+a.toFixed(a<10?2:1);};
   const unitLabel=p=>{const k=kind(p);return k==='F'?'pips':k==='I'?'puntos':'dólares';};
   const ageDays=ymd=>{const d=new Date(Math.floor(ymd/1e4),Math.floor(ymd/100)%100-1,ymd%100);return Math.round((Date.now()-d)/864e5);};
-  const grpOf=p=>{const k=kind(p);return k==='F'?(/USD/.test(p)?'maj':'min'):k==='I'?'idx':'com';};
+  const grpOf=mkCat;
   const allPairs=()=>{const s=new Set(MKSEED.pairs());Object.keys(ovr).forEach(k=>s.add(k));return Array.from(s);};
   const rowsOf=(p,tf)=>(ovr[p]&&ovr[p][tf])||MKSEED.get(p,tf)||null;
   const isUser=(p,tf)=>!!(ovr[p]&&ovr[p][tf]);
@@ -1656,10 +1704,7 @@ const MK=(function(){
 
   /* ---------- controles ---------- */
   function renderControls(){
-    const ps=allPairs(),groups={};
-    ps.forEach(p=>{const k=kind(p),g=k==='F'?p.slice(0,3):k==='I'?'Índices':'Materias primas';(groups[g]=groups[g]||[]).push(p);});
-    $('mkPair').innerHTML=Object.keys(groups).map(g=>
-      `<optgroup label="${esc(g)}">`+groups[g].map(p=>`<option value="${esc(p)}"${p===st.pair?' selected':''}>${esc(p)}</option>`).join('')+'</optgroup>').join('');
+    $('mkPair').innerHTML=mkOptions(allPairs(),st.pair);
     $('mkPair').onchange=e=>{st.pair=e.target.value;save();render();};
     chipset($('mkTf'),[['D','Diario'],['W','Semanal'],['M','Mensual']].map(([id,label])=>({id,label})),st.tf,id=>{st.tf=id;save();render();},'chip sm');
     const b=$('mkEx');b.innerHTML='';
@@ -2085,7 +2130,17 @@ const MK=(function(){
     else if(T==='pips')renderPips();
     else if(T==='datos')renderDatos();
   }
-  return {render,state:()=>st};
+  // Régimen de volatilidad de todos los instrumentos (velas diarias): ATRP de 1 mes frente a ATRP de 1 año. Lo usa la sección Volatilidad.
+  function volRows(){
+    const TF=VE.TF.D,sh=TF.sum;
+    return allPairs().map(p=>{
+      const R=comp(p,'D',false),g=grpOf(p);if(!R)return {p,g,r:null};
+      const rows=rowsOf(p,'D'),a0=R.atrp.find(a=>a.bars===sh[0]),a2=R.atrp.find(a=>a.bars===sh[2]),px=R.last[4],age=ageDays(R.last[0]);
+      return {p,g,r:R,px,dec:priceDec(p,px),chg:rows&&rows.length>1?(rows[0][4]-rows[1][4])/rows[1][4]:null,a0:a0.value,a2:a2.value,ratio:a0.value/a2.value,stale:age>TF.staleDays};
+    });
+  }
+  const pick=p=>{st.pair=p;save();};
+  return {render,state:()=>st,volRows,pick};
 })();
 
 let dorMode=store.get('dormode','macro');
@@ -2432,7 +2487,8 @@ const TVW=[['EURUSD','FX:EURUSD'],['GBPUSD','FX:GBPUSD'],['USDJPY','FX:USDJPY'],
   ['Oro','OANDA:XAUUSD'],['DXY','TVC:DXY'],['S&P 500','OANDA:SPX500USD'],['Bono 10A','TVC:US10Y'],['Bitcoin','BITSTAMP:BTCUSD']];
 const TVI=[['15','15 min'],['60','1 h'],['240','4 h'],['D','Diario'],['W','Semanal']];
 let tvw=Object.assign({s:'',i:'D'},store.get('tvw',{}));
-const tvwSym=p=>/^[A-Z]{6}$/.test(p)?(p==='XAUUSD'||p==='XAGUSD'?'OANDA:'+p:'FX:'+p):p;
+const TVSYM={XAUUSD:'OANDA:XAUUSD',XAGUSD:'OANDA:XAGUSD',WTI:'TVC:USOIL',US30:'OANDA:US30USD',NAS100:'OANDA:NAS100USD',SPX500:'OANDA:SPX500USD',VIX:'TVC:VIX'};
+const tvwSym=p=>TVSYM[p]||(/^[A-Z]{6}$/.test(p)?'FX:'+p:p);
 function tvwOpen(sym){
   // In Posicionamiento the chart opens on the pair being studied; elsewhere, on the last one used.
   tvw.s=sym||(view==='posicion'?tvwSym(po.p):'')||tvw.s||'FX:EURUSD';

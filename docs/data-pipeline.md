@@ -17,7 +17,7 @@ GitHub Actions (cron) → scripts/<fuente>/update.mjs → validate() → data/<f
 |---|---|
 | Fuente | API pública de la CFTC (Socrata): dataset `gpe5-46if` — Traders in Financial Futures (divisas) y `72hh-3qpy` — Disaggregated (oro y plata), ambos futuros únicamente |
 | Costo / clave | Gratis, sin clave. Opcional: secreto `SOCRATA_APP_TOKEN` para más cuota |
-| Contratos | AUD, CAD, CHF, EUR, GBP, JPY, MXN, NZD (CME), USD INDEX (ICE), oro 088691 y plata 084691 (COMEX) |
+| Contratos | AUD, CAD, CHF, EUR, GBP, JPY, MXN, NZD (CME), USD INDEX (ICE), oro 088691 y plata 084691 (COMEX), petróleo 067651 (NYMEX), US30 124603 (CBOT), NAS100 209742 y SPX500 13874A (CME) y VIX 1170E1 (CBOE) |
 | Categorías | Divisas: Leveraged Funds (`L`/`S`), Asset Managers (`anpoi`) y no reportables (`nL`/`nS`). Metales: Managed Money (`L`/`S`) y no reportables; el informe desagregado no separa a los gestores de activos, así que `XAU` y `XAG` no llevan `anpoi` ni `now.anet`. Cada mercado lleva `tipo` (divisa / metal) y `cat` (nombre de la categoría) |
 | Calendario | Posiciones del martes, publicadas el viernes 15:30 Nueva York. Ejecuciones: viernes 19:45 y 20:45 UTC, sábado 14:00, lunes y martes 21:00 (festivos) |
 | Validación | Historial ≥ 260 semanas, fechas crecientes, valores finitos y no negativos, posiciones ≤ interés abierto, mismo corte en todos los mercados (los dos datasets se actualizan juntos), el historial no puede encogerse ni retroceder |
@@ -106,10 +106,10 @@ Reproducción verificada (2026-11-09): `node scripts/macro/check-dist.mjs` (requ
 | | |
 |---|---|
 | Alimenta | Módulos Volatilidad (`data/vol.json` → `D.snap.vol`) y Estacionalidad (`data/seas.json` → `D.snap.seas`); `scripts/markets/` |
-| Fuente | Yahoo Finance, `query1.finance.yahoo.com/v8/chart` (no oficial, sin clave): 18 cruces FX (`XXXYYY=X`), `^NDX`, `^GSPC`, `^DJI`, `^VIX`, `CL=F`, `GC=F`, `SI=F` |
+| Fuente | Yahoo Finance, `query1.finance.yahoo.com/v8/chart` (no oficial, sin clave): 28 cruces FX (`XXXYYY=X`), `^NDX`, `^GSPC`, `^DJI`, `^VIX`, `CL=F`, `GC=F`, `SI=F` |
 | Método | `data/markets.json` (histórico de Investing.com) no se modifica. `data/mkt-live.json` guarda las velas diarias de Yahoo posteriores a la última fecha del histórico; cada ejecución relee las últimas 2 semanas (revisiones y vela parcial). Estacionalidad: meses guardados hasta el mes de la última vela mensual y cierres derivados de las velas diarias desde ahí. Volatilidad: sesiones comunes de VIX y S&P 500 desde 1998 |
 | Calendario | Lunes a viernes 22:45 UTC y martes a sábado 00:30 UTC (recoge la vela completa), y al editar `scripts/markets/**` |
-| Validación | Yahoo debe coincidir con el histórico guardado en el solape (0.05 % índices, 1 % FX, 5 % futuros); cada instrumento con dato de menos de 6 días; 7,000+ sesiones alineadas, VIX y S&P en rango, correlación entre −0.95 y −0.5, tramos que suman las sesiones; 25 instrumentos con estadísticos en rango |
+| Validación | Yahoo debe coincidir con el histórico guardado en el solape (0.05 % índices, 1 % FX, 5 % futuros); cada instrumento con dato de menos de 6 días; 7,000+ sesiones alineadas, VIX y S&P en rango, correlación entre −0.95 y −0.5, tramos que suman las sesiones; 35 instrumentos con estadísticos en rango |
 | Velas del día | Índices y futuros: se descarta la vela de hoy hasta las 22:00 UTC (aún se forma). FX: se conserva (precio vigente) y se corrige al día siguiente |
 | En la terminal | Sello "Automático · Yahoo Finance · datos al …" en Volatilidad, Estacionalidad y Distribución → Mercados (fecha del instrumento menos actualizado). En el navegador, `MKSEED` (app.js) agrega `mkt-live.json` a las velas guardadas: diarias tras la última fecha; semanas (domingo) y meses (día 1) se completan con los días vivos |
 
