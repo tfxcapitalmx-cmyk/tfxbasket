@@ -1065,3 +1065,33 @@ dialog#dlg::backdrop{background:color-mix(in srgb,#000 62%,transparent);backdrop
   dialog#dlg{zoom:var(--ui);width:min(calc(96vw / var(--ui)),1560px);height:min(calc(92vh / var(--ui)),980px)}
   .cmd-box{zoom:var(--ui);width:min(620px,calc(92vw / var(--ui)))}
 }
+/* Sectores */
+.sx{display:grid;grid-template-columns:minmax(320px,.85fr) minmax(0,1.6fr);gap:16px;align-items:start}
+.sx>.panel{min-width:0}
+.sx-list .scroll{max-height:680px;overflow:auto}
+.sx-head,.sx-ch-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.sx-head h3,.sx-ch-h h3{margin:0}
+#sxTbl td,#sxTbl th{padding:8px 10px;white-space:nowrap}
+#sxTbl thead th{position:sticky;top:0;background:var(--panel);z-index:1}
+.sx-sort{cursor:pointer;color:var(--accent)}
+.sx-g td{display:table-cell}
+.sx-g td>span:first-of-type{margin-left:6px}
+.sx-fold{background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px;padding:0 4px}
+.sx-gb{float:right;display:inline-flex;gap:6px}
+.sx-gb button{font:600 10px var(--f-mono);letter-spacing:.05em;text-transform:uppercase;background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:3px 8px;cursor:pointer}
+.sx-gb button:hover{color:var(--ink);border-color:var(--accent)}
+.sx-r{cursor:pointer}.sx-r:hover td{background:var(--accent-soft)}
+.sx-tk{font:600 12px var(--f-mono);color:var(--muted)}
+.sx-px.up{background:color-mix(in srgb,var(--gain) 12%,transparent)}.sx-px.dn{background:color-mix(in srgb,var(--loss) 12%,transparent)}
+.sx-ck{display:inline-flex;position:relative;cursor:pointer}
+.sx-ck input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.sx-ck i{width:16px;height:16px;border-radius:4px;border:2px solid var(--c);display:block;box-sizing:border-box}
+.sx-ck input:checked+i{background:var(--c)}
+.sx-ck input:focus-visible+i{outline:2px solid var(--ink);outline-offset:2px}
+.sx-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.sx-chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:6px;padding:5px 8px 5px 10px;font:600 12.5px var(--f-body);background:var(--panel)}
+.sx-chip button{background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px;line-height:1;padding:0}
+.sx-chip button:hover{color:var(--loss)}
+.sx-none{color:var(--muted);font-size:13px}
+.sx-cv{height:520px}
+@media (max-width:900px){.sx{grid-template-columns:1fr}.sx-cv{height:420px}.sx-list .scroll{max-height:520px}}

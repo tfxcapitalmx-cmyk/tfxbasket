@@ -2302,10 +2302,127 @@ function nextPill(){
 }
 
 // ---------- Navegación por secciones ----------
-const VIEWS={hoy:renderHoy,resumen:renderSummary,cuantitativo:renderScore,ciclo:renderCycle,catalizador:renderCatalyst,modelos:renderModels,distribucion:renderDorSec,graficos:renderCharts,carry:renderCarry,vol:renderVol,estacional:renderSeas,posicion:renderPos,reportes:renderReports,tv:renderTV};
+// ---------- Sectores: tabla de ETF y rendimiento normalizado ----------
+const SXCOL=['#b6e61b','#e11d48','#c79a00','#ff2d55','#8b7cf6','#a855f7','#b45f2b','#4caf50','#ff8c1a','#2f80ed','#22d3ee','#f472b6','#94a3b8','#facc15','#34d399','#fb7185','#60a5fa','#c084fc','#f59e0b','#10b981','#ef4444','#14b8a6','#eab308','#a3e635','#38bdf8','#d946ef'];
+const SXP=['1D','5D','MTD','1M','3M','YTD','1Y','3Y','5Y','10Y'];
+let sx=Object.assign({p:'1D',sel:null,shut:{},dir:'none'},store.get('sx',{})),sxC=null,sxTimer=null,sxBusy=false;
+const sxSave=()=>store.set('sx',sx);
+const sxColor=(D,t)=>SXCOL[D.tickers.findIndex(x=>x.t===t)%SXCOL.length];
+const sxLast=a=>{for(let i=a.length-1;i>=0;i--)if(a[i]!=null)return a[i];return null;};
+// Hora de Nueva York de cada barra de 15 minutos (se calcula una vez por carga de datos).
+function sxMeta(D){
+  if(D._m)return D._m;
+  const f=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const w=new Intl.DateTimeFormat('es-MX',{timeZone:'America/New_York',weekday:'short'});
+  return D._m=D.intra.t.map(s=>{const dt=new Date(s*1000),p=f.formatToParts(dt),g=k=>p.find(x=>x.type===k).value;
+    return {d:+(g('year')+g('month')+g('day')),hm:g('hour')+':'+g('minute'),wd:w.format(dt).replace('.','')};});
+}
+// Serie normalizada (% desde la base) de cada ticker para el periodo elegido.
+function sxBuild(D,per){
+  const pct=(a,s,e,base)=>a.slice(s,e).map(v=>v==null||base==null?null:+((v/base-1)*100).toFixed(3));
+  const baseAt=(a,i,s)=>{for(let k=i;k>=0;k--)if(a[k]!=null)return a[k];for(let k=s;k<a.length;k++)if(a[k]!=null)return a[k];return null;};
+  const out={};let labels;
+  const tk=D.tickers.map(x=>x.t);
+  if(per==='1D'||per==='5D'){
+    const M=sxMeta(D),days=[...new Set(M.map(m=>m.d))],first=per==='1D'?days[days.length-1]:days[0];
+    const s=M.findIndex(m=>m.d>=first);
+    labels=M.slice(s).map(m=>per==='1D'?m.hm:m.wd+' '+m.hm);
+    let j=-1;D.daily.t.forEach((d,i)=>{if(d<first)j=i;});   // último cierre diario anterior a la primera sesión
+    tk.forEach(t=>{const a=D.intra.c[t],b=j>=0?D.daily.c[t][j]:null;out[t]=pct(a,s,a.length,b!=null?b:baseAt(a,s,s));});
+  }else if(per==='3Y'||per==='5Y'||per==='10Y'){
+    const n=D.weekly.t.length,s=Math.max(0,n-({'3Y':156,'5Y':260,'10Y':520})[per]);
+    labels=D.weekly.t.slice(s).map(d=>String(d).slice(6,8)+'/'+String(d).slice(4,6)+'/'+String(d).slice(2,4));
+    tk.forEach(t=>{const a=D.weekly.c[t];out[t]=pct(a,s,n,baseAt(a,s-1,s));});
+  }else{
+    const T=D.daily.t,n=T.length,ly=T[n-1];
+    let s=per==='MTD'?T.findIndex(d=>d>=Math.floor(ly/100)*100+1):per==='YTD'?T.findIndex(d=>d>=Math.floor(ly/10000)*10000+101):Math.max(0,n-({'1M':22,'3M':63,'1Y':252})[per]);
+    if(s<0)s=0;
+    labels=T.slice(s).map(d=>String(d).slice(6,8)+'/'+String(d).slice(4,6));
+    tk.forEach(t=>{const a=D.daily.c[t];out[t]=pct(a,s,n,baseAt(a,s-1,s));});
+  }
+  return {labels,out};
+}
+// Etiquetas al final de cada línea (ticker y valor), separadas para que no se encimen; y la línea punteada del 0.
+const SXLAB={id:'sxlab',
+  beforeDatasetsDraw(c){const y=c.scales.y,A=c.chartArea;if(!y||!A)return;const p=y.getPixelForValue(0);if(p<A.top||p>A.bottom)return;
+    const x=c.ctx;x.save();x.setLineDash([3,3]);x.lineWidth=1;x.strokeStyle=css('--muted');x.globalAlpha=.7;x.beginPath();x.moveTo(A.left,p);x.lineTo(A.right,p);x.stroke();x.restore();},
+  afterDatasetsDraw(c){const A=c.chartArea,x=c.ctx,L=[];if(!A)return;
+    c.data.datasets.forEach((d,i)=>{if(!c.isDatasetVisible(i))return;let k=d.data.length-1;while(k>=0&&d.data[k]==null)k--;if(k<0)return;
+      const pt=c.getDatasetMeta(i).data[k];if(pt)L.push({y:pt.y,t:d.label,v:d.data[k],c:d.borderColor});});
+    L.sort((a,b)=>a.y-b.y);const h=18;
+    for(let i=1;i<L.length;i++)if(L[i].y-L[i-1].y<h)L[i].y=L[i-1].y+h;
+    for(let i=L.length-1;i>=0;i--){if(L[i].y>A.bottom)L[i].y=A.bottom;if(i&&L[i].y-L[i-1].y<h)L[i-1].y=L[i].y-h;}
+    x.save();x.font='600 11px '+(css('--f-mono')||'monospace');x.textBaseline='middle';
+    L.forEach(l=>{const tx=`${l.t}  ${(l.v>0?'+':'')+l.v.toFixed(2)}%`,w=x.measureText(tx).width+12,n=parseInt(l.c.slice(1),16),lum=((n>>16&255)*299+(n>>8&255)*587+(n&255)*114)/1000;
+      x.fillStyle=l.c;x.beginPath();if(x.roundRect)x.roundRect(A.right+5,l.y-8,w,16,3);else x.rect(A.right+5,l.y-8,w,16);x.fill();
+      x.fillStyle=lum>150?'#111':'#fff';x.fillText(tx,A.right+11,l.y+.5);});
+    x.restore();}};
+function sxDraw(){
+  const D=S.sectors;if(!D||!$('sxTbl'))return;
+  const T=D.tickers,sel=new Set(sx.sel||T.filter(x=>x.g==='sec').map(x=>x.t));
+  if(!sx.sel){sx.sel=[...sel];}
+  if(!SXP.includes(sx.p))sx.p='1D';
+  const upd=Math.max(0,Math.round((Date.now()-Date.parse(D.at))/60000));
+  $('sxStamp').textContent=`Datos al ${D.asof.split('-').reverse().join('-')} · hace ${upd<90?upd+' min':Math.round(upd/60)+' h'}`;
+  // tabla
+  const rows=Object.fromEntries(T.map(x=>{const a=D.daily.c[x.t].filter(v=>v!=null),p=a[a.length-1],q=a[a.length-2];return [x.t,{px:p,chg:(p/q-1)*100}];}));
+  const arrow=sx.dir==='desc'?' ↓':sx.dir==='asc'?' ↑':'';
+  let h=`<thead><tr><th></th><th>Nombre</th><th>Ticker</th><th class="num">Precio</th><th class="num sx-sort" id="sxSort" role="button" tabindex="0">1D %${arrow}</th></tr></thead><tbody>`;
+  D.groups.forEach(([g,name])=>{
+    let L=T.filter(x=>x.g===g);if(sx.dir!=='none')L=L.slice().sort((a,b)=>(sx.dir==='desc'?-1:1)*(rows[a.t].chg-rows[b.t].chg));
+    const shut=!!sx.shut[g];
+    h+=`<tr class="grp sx-g"><td colspan="5"><button type="button" class="sx-fold" data-fold="${g}" aria-expanded="${!shut}" aria-label="Mostrar u ocultar ${name}">${shut?'▸':'▾'}</button><span>${name}</span><span class="sx-gb"><button type="button" data-all="${g}">Todos</button><button type="button" data-none="${g}">Ninguno</button></span></td></tr>`;
+    if(!shut)L.forEach(x=>{const r=rows[x.t],on=sel.has(x.t),c=sxColor(D,x.t);
+      h+=`<tr class="sx-r" data-t="${x.t}"><td><label class="sx-ck"><input type="checkbox" data-t="${x.t}" ${on?'checked':''} aria-label="Mostrar ${x.n} en el gráfico"><i style="--c:${c}"></i></label></td>`
+        +`<td>${x.n}</td><td class="sx-tk">${x.t}</td><td class="num sx-px ${r.chg>=0?'up':'dn'}">${r.px.toFixed(2)}</td><td class="num ${r.chg>=0?'gain':'loss'}"><b>${(r.chg>0?'+':'')+r.chg.toFixed(2)}%</b></td></tr>`;});
+  });
+  $('sxTbl').innerHTML=h+'</tbody>';
+  // periodo y chips
+  chipset($('sxPer'),SXP.map(p=>({id:p,label:p})),sx.p,id=>{sx.p=id;sxSave();sxDraw();},'chip sm');
+  const names=Object.fromEntries(T.map(x=>[x.t,x.n]));
+  $('sxChips').innerHTML=T.filter(x=>sel.has(x.t)).map(x=>`<span class="sx-chip" style="--c:${sxColor(D,x.t)}">${names[x.t]}<button type="button" data-off="${x.t}" aria-label="Quitar ${names[x.t]}">×</button></span>`).join('')||'<span class="sx-none">Marca instrumentos en la tabla para compararlos.</span>';
+  // gráfico
+  const B=sxBuild(D,sx.p),ink=css('--muted'),ln=css('--line');
+  sxC&&sxC.destroy();sxC=null;
+  if(!window.Chart)return;
+  const ds=T.filter(x=>sel.has(x.t)).map(x=>({label:x.t,data:B.out[x.t],borderColor:sxColor(D,x.t),backgroundColor:sxColor(D,x.t),borderWidth:1.5,pointRadius:0,pointHoverRadius:3,tension:0,spanGaps:true}));
+  sxC=new Chart($('sxCv'),{type:'line',data:{labels:B.labels,datasets:ds},plugins:[SXLAB],
+    options:{responsive:true,maintainAspectRatio:false,animation:CHA,interaction:{mode:'index',intersect:false},layout:{padding:{right:112}},
+      plugins:{legend:{display:false},tooltip:{itemSort:(a,b)=>b.raw-a.raw,callbacks:{label:i=>`${i.dataset.label}: ${i.raw==null?'—':(i.raw>0?'+':'')+i.raw.toFixed(2)+'%'}`}}},
+      scales:{x:{grid:{display:false},ticks:{color:ink,maxTicksLimit:8,maxRotation:0,autoSkip:true}},y:{grid:{color:ln},ticks:{color:ink,callback:v=>(v>0?'+':'')+v.toFixed(2)+'%'}}}}});
+  $('sxCap').textContent=({'1D':'Cambio desde el cierre anterior, en barras de 15 minutos.','5D':'Cambio desde el cierre previo a la primera de las últimas 5 sesiones, en barras de 15 minutos.'})[sx.p]||'Cambio porcentual desde el inicio del periodo (cierres). Marca o quita instrumentos en la tabla; arrastra sobre el gráfico para acercar y haz doble clic para volver.';
+}
+function sxWire(){
+  const tb=$('sxTbl');if(!tb||tb._w)return;tb._w=1;
+  tb.addEventListener('change',e=>{const t=e.target.dataset&&e.target.dataset.t;if(!t)return;const s=new Set(sx.sel);e.target.checked?s.add(t):s.delete(t);sx.sel=[...s];sxSave();sxDraw();});
+  tb.addEventListener('click',e=>{
+    const g=e.target.closest('[data-fold],[data-all],[data-none],#sxSort,tr.sx-r');if(!g||!S.sectors)return;
+    const T=S.sectors.tickers;
+    if(g.dataset.fold){sx.shut[g.dataset.fold]=!sx.shut[g.dataset.fold];}
+    else if(g.dataset.all||g.dataset.none){const id=g.dataset.all||g.dataset.none,s=new Set(sx.sel),L=T.filter(x=>x.g===id).map(x=>x.t);L.forEach(t=>g.dataset.all?s.add(t):s.delete(t));sx.sel=[...s];}
+    else if(g.id==='sxSort'){sx.dir=sx.dir==='none'?'desc':sx.dir==='desc'?'asc':'none';}
+    else if(g.matches('tr.sx-r')){if(e.target.closest('label,input'))return;const t=g.dataset.t,s=new Set(sx.sel);s.has(t)?s.delete(t):s.add(t);sx.sel=[...s];}
+    sxSave();sxDraw();});
+  $('sxChips').addEventListener('click',e=>{const t=e.target.dataset&&e.target.dataset.off;if(!t)return;sx.sel=sx.sel.filter(x=>x!==t);sxSave();sxDraw();});
+  $('sxCsv').onclick=()=>{const D=S.sectors;if(!D)return;const B=sxBuild(D,sx.p),L=D.tickers.filter(x=>sx.sel.includes(x.t));
+    const csv=['Periodo '+sx.p+' · % desde la base;'+L.map(x=>x.t).join(';')].concat(B.labels.map((l,i)=>l+';'+L.map(x=>B.out[x.t][i]==null?'':String(B.out[x.t][i]).replace('.',',')).join(';'))).join('\r\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download=`sectores-${sx.p}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);};
+}
+async function sxLoad(){
+  if(sxBusy)return;sxBusy=true;
+  try{S.sectors=await TFX_DATA.get('data/sectors.json');}catch(e){console.error(e);if(!S.sectors&&$('sxStamp'))$('sxStamp').textContent='Sin datos por ahora';}
+  sxBusy=false;if(view==='sectores'&&S.sectors){sxWire();sxDraw();}
+}
+function renderSectores(){
+  clearInterval(sxTimer);
+  if(S.sectors){sxWire();sxDraw();}
+  sxLoad();   // en segundo plano: trae la última versión del archivo
+  sxTimer=setInterval(()=>{if(view!=='sectores'){clearInterval(sxTimer);return;}if(!document.hidden)sxLoad();},5*60000);
+}
+const VIEWS={hoy:renderHoy,resumen:renderSummary,cuantitativo:renderScore,ciclo:renderCycle,catalizador:renderCatalyst,modelos:renderModels,distribucion:renderDorSec,graficos:renderCharts,carry:renderCarry,vol:renderVol,estacional:renderSeas,sectores:renderSectores,posicion:renderPos,reportes:renderReports,tv:renderTV};
 let view=null;
 // Five groups in the header; the module bar below shows only the modules of the active group.
-const GROUPS={hoy:['hoy'],contexto:['resumen','cuantitativo','ciclo','graficos'],catalizadores:['catalizador','modelos'],mercado:['distribucion','posicion','carry','vol','estacional'],reportes:['reportes'],tv:['tv']};
+const GROUPS={hoy:['hoy'],contexto:['resumen','cuantitativo','ciclo','graficos'],catalizadores:['catalizador','modelos'],mercado:['distribucion','posicion','carry','vol','estacional','sectores'],reportes:['reportes'],tv:['tv']};
 const groupOf=id=>Object.keys(GROUPS).find(g=>GROUPS[g].includes(id))||'hoy';
 const lastIn=store.get('lastin',{});
 function syncGroups(id){
@@ -2605,7 +2722,7 @@ function renderReports(){
 // into one box behind a "¿Cómo funciona?" button next to the title. The box is rebuilt from the descriptions that
 // belong to what is on screen (active tab, active sub-view), so it follows the user's choices. Copies lose their ids
 // so that the code that fills the originals never hits a duplicate. Elements marked data-keep stay visible.
-const HOWSEC=['distribucion','carry','vol','estacional'];
+const HOWSEC=['distribucion','carry','vol','estacional','sectores'];
 const HOWSEL='.cap,.note,.mk-det,#vlWarnPanel';
 const HOWICON='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7h.01"></path></svg>';
 const howOpen={};

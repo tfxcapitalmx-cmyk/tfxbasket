@@ -1,0 +1,39 @@
+# Refreshes data/sectors.json (panel Sectores): ETF de sectores, mercados amplios e industrias, intradía y diario.
+name: Sectores
+
+on:
+  schedule:
+    - cron: '*/30 13-21 * * 1-5'  # sesión de Nueva York (13:30-21:30 UTC), cada 30 minutos
+    - cron: '30 22 * * 1-5'       # cierre
+  push:
+    branches: [main]
+    paths: ['scripts/sectors/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-sectors
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Descargar, calcular y validar
+        run: node scripts/sectors/update.mjs
+      - name: Publicar si hay datos nuevos
+        run: |
+          if git diff --quiet -- data/sectors.json && [ -z "$(git ls-files --others --exclude-standard data/sectors.json)" ]; then echo "Sin cambios"; exit 0; fi
+          git config user.name "tfx-data-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/sectors.json
+          git commit -m "datos: sectores $(node -p "require('./data/sectors.json').asof")"
+          git pull --rebase
+          git push

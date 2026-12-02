@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-02 — Panel Sectores (Mercado)
+- Nuevo módulo **Sectores** en Mercado: tabla de 26 ETF de EE.UU. (11 sectores, 5 mercados amplios y 10 industrias) con precio y cambio de 1 día, agrupados y plegables, con casilla de color para llevarlos a un gráfico de **rendimiento normalizado** (1D, 5D, MTD, 1M, 3M, YTD, 1Y, 3Y, 5Y, 10Y) con etiquetas al final de cada línea, chips para quitar series, orden por cambio y descarga en CSV.
+- Datos: `data/sectors.json` (`scripts/sectors/`, `.github/workflows/sectors.yml`, cada 30 min en la sesión de Nueva York) y entrada en el vigilante. El panel lo recarga solo cada 5 min.
+
 ## 2026-12-01 — Guía del socio y fuentes al día con los 35 instrumentos
 - `docs/guia-socio.md`: módulos de Mercado con su nueva cobertura, categorías compartidas, historia hasta el PR 20, cómo agregar un instrumento, el riesgo de las velas de divisas de Yahoo y el glosario (Managed Money / Leveraged Funds). `docs/data-sources.md`: COT de petróleo, índices y VIX, y el historial de 10 pares desde Yahoo.
 
