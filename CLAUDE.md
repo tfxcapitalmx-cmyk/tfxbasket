@@ -44,6 +44,7 @@ Terminal de inteligencia macro de TFX Academy (FX, EE.UU. primero). Es de uso pr
 - Scripts de datos en JavaScript (Node 20 en Actions). `core.mjs` es puro y se prueba importándolo en el navegador contra el servidor local.
 - Instrumentos de Mercado: son 35 y las categorías (`MKCATS`, `mkCat`, `mkOptions` en `app.js`) son las mismas en DoR, Posicionamiento, Carry, Volatilidad y Estacionalidad. Para agregar uno: `YAHOO` en `scripts/markets/core.mjs` (y su historia en `markets.json`), su mercado COT en `MARKETS` de `scripts/cot/core.mjs` y su categoría en `MKCOMMOD` / `MKINDEX`. Las velas de FX de Yahoo se fechan y cierran como explica `scripts/markets/yahoo.mjs`.
 - `data/sectors.json` (panel Sectores, Mercado) — automático: `scripts/sectors/` y `.github/workflows/sectors.yml` (cada 30 min en la sesión de Nueva York; 26 ETF de sectores, mercados amplios e industrias: 15 min de los últimos 5 días, diario de 1 año y semanal de 10). La página lo pide al abrir el panel y cada 5 min (no entra en el auto-refresh que recarga la página). Para agregar un ETF: `TICKERS` en `scripts/sectors/core.mjs`.
+- Panel Índices FX (Mercado): DXY oficial en `data/fxindex.json` (`scripts/fxindex/`, `.github/workflows/fxindex.yml`, diario tras el cierre de NY). EXY, BXY, JXY, NXY, CXY, SXY y AXY se calculan en la página (`fiCalc` en `app.js`) con las velas diarias de los 28 pares: media geométrica de la divisa contra las otras siete con el mismo peso, base 100 el 2-ene-2008 (no son los índices de otras plataformas, cuyas fórmulas no son públicas; sus niveles difieren, la fuerza relativa es comparable). NXY es el dólar neozelandés.
 - Al tocar estilos: `node scripts/dev/check-css.mjs` antes de publicar (un fragmento suelto de CSS anula en silencio la regla siguiente; así se perdieron los colores del tema claro entre el 13-nov y el 1-dic de 2026) y revisar la terminal también en tema claro.
 
 ## Fuentes manuales del propietario
@@ -52,4 +53,4 @@ Terminal de inteligencia macro de TFX Academy (FX, EE.UU. primero). Es de uso pr
 - `docs/` — arquitectura, fuentes, roadmap, decisiones y changelog. Actualizar `docs/changelog.md` en cada cambio relevante.
 
 ## Verificar un cambio
-Servir la carpeta con `node scripts/dev/serve.mjs` (http://localhost:8765; en la app de escritorio, la vista previa «terminal-local» de `.claude/launch.json`); no funciona con `file://` porque usa `fetch`. Comprobar que los 15 módulos del menú renderizan sin errores de consola.
+Servir la carpeta con `node scripts/dev/serve.mjs` (http://localhost:8765; en la app de escritorio, la vista previa «terminal-local» de `.claude/launch.json`); no funciona con `file://` porque usa `fetch`. Comprobar que los 16 módulos del menú renderizan sin errores de consola.

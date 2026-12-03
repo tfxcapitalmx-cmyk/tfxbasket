@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-03 — Panel Índices FX (Mercado)
+- Nuevo módulo **Índices FX** con el índice de cada divisa: **DXY** (oficial del dólar), **EXY** (euro), **BXY** (libra), **JXY** (yen), **NXY** (dólar neozelandés), **CXY** (dólar canadiense), **SXY** (franco suizo) y **AXY** (dólar australiano). Tarjetas con nivel, cambio del día y mini gráfico; gráfico de rendimiento normalizado (1M a Todo, desde 2008); tabla de fuerza por periodo (1D, 1S, 1M, 3M, 6M, YTD, 1A y el periodo elegido) ordenada de la divisa más fuerte a la más débil.
+- DXY viene de `data/fxindex.json` (`scripts/fxindex/`, `.github/workflows/fxindex.yml`). Los otros siete se calculan en la página con los 28 pares: media geométrica contra las otras siete divisas, con el mismo peso, base 100 el 2-ene-2008. Sus niveles no coinciden con los de otras plataformas (esas fórmulas no son públicas); la dirección y la fuerza relativa sí son comparables. Entrada en el vigilante.
+
 ## 2026-12-02 — Panel Sectores (Mercado)
 - Nuevo módulo **Sectores** en Mercado: tabla de 26 ETF de EE.UU. (11 sectores, 5 mercados amplios y 10 industrias) con precio y cambio de 1 día, agrupados y plegables, con casilla de color para llevarlos a un gráfico de **rendimiento normalizado** (1D, 5D, MTD, 1M, 3M, YTD, 1Y, 3Y, 5Y, 10Y) con etiquetas al final de cada línea, chips para quitar series, orden por cambio y descarga en CSV.
 - Datos: `data/sectors.json` (`scripts/sectors/`, `.github/workflows/sectors.yml`, cada 30 min en la sesión de Nueva York) y entrada en el vigilante. El panel lo recarga solo cada 5 min.

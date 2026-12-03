@@ -12,7 +12,7 @@ index.html ──fetch──> data/snapshot.json  (D.snap de los módulos manual
            ──fetch──> data/vol.json, data/seas.json (Volatilidad y Estacionalidad, automático diario)
            ──fetch──> data/mkt-live.json (velas diarias de Yahoo tras el histórico; opcional)
            ──fetch──> data/carry.json, charts.json, calendar.json, nowcast.json, reports.json, tv.json, tv-config.json
-           ──luego──> assets/app.js       (render de los 15 módulos, Chart.js)
+           ──luego──> assets/app.js       (render de los 16 módulos, Chart.js)
 ```
 
 - `app.js` usa `D` y `MKT_ENC` como globales; `index.html` los asigna en `window` antes de cargarlo.

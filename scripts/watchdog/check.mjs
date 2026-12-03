@@ -19,6 +19,7 @@ const FILES = [
   ['vol.json', m => m.asof, 5, 'Mercados (Yahoo Finance)'],
   ['seas.json', m => m.asof, 5, 'Mercados (Yahoo Finance)'],
   ['mkt-live.json', m => m.asof, 5, 'Mercados (Yahoo Finance)'],
+  ['fxindex.json', m => m.asof, 5, 'Índice del dólar (Yahoo Finance)'],
   ['sectors.json', m => m.asof, 5, 'Sectores (Yahoo Finance)'],
   ['calendar.json', m => m.asof.slice(0, 10), 4, 'Puntaje macro (FRED) · Agenda del Catalizador'],
   ['nowcast.json', m => m.asof, 4, 'Puntaje macro (FRED) · Nowcast (Modelos)'],

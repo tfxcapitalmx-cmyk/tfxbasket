@@ -2419,10 +2419,113 @@ function renderSectores(){
   sxLoad();   // en segundo plano: trae la última versión del archivo
   sxTimer=setInterval(()=>{if(view!=='sectores'){clearInterval(sxTimer);return;}if(!document.hidden)sxLoad();},5*60000);
 }
-const VIEWS={hoy:renderHoy,resumen:renderSummary,cuantitativo:renderScore,ciclo:renderCycle,catalizador:renderCatalyst,modelos:renderModels,distribucion:renderDorSec,graficos:renderCharts,carry:renderCarry,vol:renderVol,estacional:renderSeas,sectores:renderSectores,posicion:renderPos,reportes:renderReports,tv:renderTV};
+// ---------- Índices FX: el índice de cada divisa ----------
+// DXY es el índice oficial del dólar (data/fxindex.json). Los demás se calculan aquí con las velas diarias de los 28 pares:
+// media geométrica de la divisa contra las otras siete, con el mismo peso, y base 100 el primer día (2-ene-2008).
+const FXI=[['DXY','Dólar de EE.UU.','USD','#4aa3ff'],['EXY','Euro','EUR','#f5c542'],['BXY','Libra esterlina','GBP','#e11d48'],['JXY','Yen japonés','JPY','#a855f7'],
+  ['NXY','Dólar neozelandés','NZD','#22c55e'],['CXY','Dólar canadiense','CAD','#ff8c1a'],['SXY','Franco suizo','CHF','#94a3b8'],['AXY','Dólar australiano','AUD','#14b8a6']];
+const FXP=['1M','3M','6M','YTD','1A','3A','5A','10A','Todo'];
+const FXW={'1M':22,'3M':63,'6M':126,'1A':252,'3A':756,'5A':1260,'10A':2520};
+let fiS=Object.assign({p:'3M',sel:null},store.get('fi',{})),fiC=null,fiTimer=null,fiDXY=null,fiMem=null,fiBusy=false;
+const fiSave=()=>store.set('fi',fiS);
+function fiCalc(){
+  const base=typeof MKSEED!=='undefined'&&MKSEED.get('EURUSD','D');if(!base||!base.length)return null;
+  const key=base[0][0]+':'+(fiDXY?fiDXY.asof:'');if(fiMem&&fiMem.key===key)return fiMem;
+  const cal=base.map(r=>r[0]).reverse().filter(d=>d>=20080102),n=cal.length,CC=FXI.map(x=>x[2]),sum={},cnt={};
+  CC.forEach(c=>{sum[c]=new Array(n).fill(0);cnt[c]=0;});
+  MKSEED.pairs().forEach(p=>{
+    if(!/^[A-Z]{6}$/.test(p))return;const b=p.slice(0,3),q=p.slice(3);if(!CC.includes(b)||!CC.includes(q))return;
+    const rows=MKSEED.get(p,'D');if(!rows)return;const m=new Map(rows.map(r=>[r[0],r[4]]));
+    let last=null;const a=cal.map(d=>{const v=m.get(d);if(v!=null)last=v;return last;});
+    const first=a.find(v=>v!=null);if(first==null)return;
+    a.forEach((v,i)=>{const l=Math.log((v==null?first:v)/first);sum[b][i]+=l;sum[q][i]-=l;});
+    cnt[b]++;cnt[q]++;});
+  const s={};
+  FXI.forEach(([t,,c])=>{
+    if(t==='DXY'){
+      if(!fiDXY){s[t]=null;return;}
+      const m=new Map(fiDXY.dxy.t.map((d,i)=>[d,fiDXY.dxy.c[i]]));let last=null;
+      s[t]=cal.map(d=>{const v=m.get(d);if(v!=null)last=v;return last;});return;}
+    s[t]=sum[c].map(v=>+(100*Math.exp(v/cnt[c])).toFixed(3));});
+  return fiMem={key,t:cal,s,pairs:cnt};
+}
+// % de cambio de cada índice en una ventana (índice de inicio s; base = cierre anterior).
+function fiWin(D,per){
+  const n=D.t.length;let s;
+  if(per==='YTD'){s=D.t.findIndex(d=>d>=Math.floor(D.t[n-1]/10000)*10000+101);if(s<0)s=0;}
+  else if(per==='Todo')s=0;else s=Math.max(0,n-FXW[per]);
+  return s;
+}
+const fiPct=(a,s,e)=>{const b=a[Math.max(0,s-1)];return a.slice(s,e).map(v=>v==null||b==null?null:+((v/b-1)*100).toFixed(3));};
+const fiChg=(a,k)=>{const n=a.length,p=a[n-1],q=a[n-1-k];return p==null||q==null?null:(p/q-1)*100;};
+// Mini gráfico del índice (sin forzar el cero en la escala: los índices rondan 80-180).
+function fiSpark(v){const W=140,H=36,a=v.filter(x=>x!=null);if(a.length<2)return '';const mn=Math.min(...a),mx=Math.max(...a),r=mx-mn||1,X=i=>(i/(v.length-1)*W).toFixed(1),Y=x=>(H-3-(x-mn)/r*(H-6)).toFixed(1);
+  const d=v.map((x,i)=>(i?'L':'M')+X(i)+' '+Y(x)).join(' '),up=a[a.length-1]>=a[0];
+  return `<svg class="po-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" class="${up?'up':'dn'}"></path></svg>`;}
+function fiDraw(){
+  const D=fiCalc();if(!D||!$('fiTiles'))return;
+  const sel=new Set(fiS.sel||FXI.map(x=>x[0]));if(!fiS.sel)fiS.sel=[...sel];
+  if(!FXP.includes(fiS.p))fiS.p='3M';
+  const ld=D.t[D.t.length-1];
+  $('fiStamp').textContent=`Datos al ${String(ld).slice(6,8)}-${String(ld).slice(4,6)}-${String(ld).slice(0,4)}`;
+  const f2=(v,d=2)=>v==null?'—':(v>0?'+':'')+v.toFixed(d)+'%';
+  // tarjetas
+  $('fiTiles').innerHTML=FXI.map(([t,name,c,col])=>{
+    const a=D.s[t];if(!a)return `<div class="fi-tile"><span class="po-tk">${t}</span><div class="po-tv">—</div><span class="po-tn">${name} · sin datos</span></div>`;
+    const v=a[a.length-1],d1=fiChg(a,1),on=sel.has(t);
+    return `<button type="button" class="fi-tile${on?' on':''}" data-t="${t}" aria-pressed="${on}" style="--c:${col}">
+      <span class="fi-top"><b>${t}</b><span>${name}</span></span>
+      <span class="fi-lv">${v.toFixed(t==='DXY'?2:2)}</span>
+      <span class="fi-d ${d1>=0?'gain':'loss'}">${d1>=0?'▲':'▼'} ${f2(d1)} <small>hoy</small></span>
+      ${fiSpark(a.slice(-60))}</button>`;}).join('');
+  // periodo, chips, gráfico
+  chipset($('fiPer'),FXP.map(p=>({id:p,label:p})),fiS.p,id=>{fiS.p=id;fiSave();fiDraw();},'chip sm');
+  $('fiChips').innerHTML=FXI.filter(x=>sel.has(x[0])&&D.s[x[0]]).map(x=>`<span class="sx-chip" style="--c:${x[3]}">${x[0]} · ${x[1]}<button type="button" data-off="${x[0]}" aria-label="Quitar ${x[0]}">×</button></span>`).join('')||'<span class="sx-none">Toca una tarjeta para llevar un índice al gráfico.</span>';
+  const s0=fiWin(D,fiS.p),labs=D.t.slice(s0).map(d=>{const q=String(d);return fiS.p==='1M'||fiS.p==='3M'||fiS.p==='6M'||fiS.p==='YTD'?q.slice(6,8)+'/'+q.slice(4,6):q.slice(4,6)+'/'+q.slice(2,4);});
+  fiC&&fiC.destroy();fiC=null;
+  if(window.Chart){
+    const ink=css('--muted'),ln=css('--line');
+    const ds=FXI.filter(x=>sel.has(x[0])&&D.s[x[0]]).map(x=>({label:x[0],data:fiPct(D.s[x[0]],s0,D.t.length),borderColor:x[3],backgroundColor:x[3],borderWidth:1.6,pointRadius:0,pointHoverRadius:3,tension:0,spanGaps:true}));
+    fiC=new Chart($('fiCv'),{type:'line',data:{labels:labs,datasets:ds},plugins:[SXLAB],
+      options:{responsive:true,maintainAspectRatio:false,animation:CHA,interaction:{mode:'index',intersect:false},layout:{padding:{right:92}},
+        plugins:{legend:{display:false},tooltip:{itemSort:(a,b)=>b.raw-a.raw,callbacks:{label:i=>`${i.dataset.label}: ${i.raw==null?'—':(i.raw>0?'+':'')+i.raw.toFixed(2)+'%'}`}}},
+        scales:{x:{grid:{display:false},ticks:{color:ink,maxTicksLimit:8,maxRotation:0,autoSkip:true}},y:{grid:{color:ln},ticks:{color:ink,callback:v=>(v>0?'+':'')+v.toFixed(1)+'%'}}}}});
+  }
+  // tabla de cambios por periodo (ordenada por el periodo elegido)
+  const COLS=[['1D',1],['1S',5],['1M',22],['3M',63],['6M',126],['YTD',null],['1A',252]];
+  const ytd=a=>{const s=fiWin(D,'YTD'),b=a[Math.max(0,s-1)],p=a[a.length-1];return b==null?null:(p/b-1)*100;};
+  const val=(a,c)=>c[1]==null?ytd(a):fiChg(a,c[1]);
+  const rows=FXI.filter(x=>D.s[x[0]]).map(x=>({x,a:D.s[x[0]],k:fiS.p==='YTD'?ytd(D.s[x[0]]):fiS.p==='Todo'?(D.s[x[0]][D.t.length-1]/D.s[x[0]][0]-1)*100:fiChg(D.s[x[0]],FXW[fiS.p])})).sort((p,q)=>q.k-p.k);
+  const heat=v=>{if(v==null)return '';const m=Math.min(1,Math.abs(v)/4);return `background:color-mix(in srgb,var(--${v>=0?'gain':'loss'}) ${Math.round(8+30*m)}%,transparent)`;};
+  $('fiTbl').innerHTML=`<thead><tr><th>#</th><th>Índice</th><th class="num">Nivel</th>${COLS.map(c=>`<th class="num">${c[0]}</th>`).join('')}<th class="num">${fiS.p}</th></tr></thead><tbody>`
+    +rows.map((r,i)=>`<tr class="fi-r" data-t="${r.x[0]}"><td class="num">${i+1}</td><td><i class="fi-dot" style="background:${r.x[3]}"></i><b>${r.x[0]}</b><span class="sub">${r.x[1]}</span></td><td class="num">${r.a[r.a.length-1].toFixed(2)}</td>`
+      +COLS.map(c=>{const v=val(r.a,c);return `<td class="num ${v>=0?'gain':'loss'}" style="${heat(v)}">${f2(v)}</td>`;}).join('')
+      +`<td class="num ${r.k>=0?'gain':'loss'}" style="${heat(r.k/ (fiS.p==='1M'||fiS.p==='3M'?1:3))}"><b>${f2(r.k)}</b></td></tr>`).join('')+'</tbody>';
+  $('fiNote').innerHTML='<b>Cómo se calculan.</b> DXY es el índice oficial del dólar. Los demás se calculan aquí con los 28 pares de divisas: media geométrica de la divisa contra las otras siete, todas con el mismo peso, con base 100 el 2 de enero de 2008. Por eso sus niveles no coinciden con los de otras plataformas; la dirección y la fuerza relativa sí son comparables. NXY es el dólar neozelandés. La tabla va de la divisa más fuerte a la más débil en el periodo elegido.';
+  $('fiCap').textContent='Cambio porcentual de cada índice desde el inicio del periodo. Toca las tarjetas, las filas o la × de los chips para elegir qué ver; arrastra sobre el gráfico para acercar y haz doble clic para volver.';
+}
+function fiWire(){
+  const t=$('fiTiles');if(!t||t._w)return;t._w=1;
+  const tog=k=>{const s=new Set(fiS.sel);s.has(k)?s.delete(k):s.add(k);fiS.sel=[...s];fiSave();fiDraw();};
+  t.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)tog(b.dataset.t);});
+  $('fiTbl').addEventListener('click',e=>{const r=e.target.closest('tr.fi-r');if(r)tog(r.dataset.t);});
+  $('fiChips').addEventListener('click',e=>{const k=e.target.dataset&&e.target.dataset.off;if(!k)return;fiS.sel=fiS.sel.filter(x=>x!==k);fiSave();fiDraw();});
+}
+async function fiLoad(){
+  if(fiBusy)return;fiBusy=true;
+  try{fiDXY=await TFX_DATA.get('data/fxindex.json');}catch(e){console.error(e);}
+  fiBusy=false;if(view==='indicesfx'){fiWire();fiDraw();}
+}
+function renderIndicesFx(){
+  clearInterval(fiTimer);
+  fiWire();fiDraw();   // ya con los índices calculados; el DXY entra en cuanto llega su archivo
+  fiLoad();
+  fiTimer=setInterval(()=>{if(view!=='indicesfx'){clearInterval(fiTimer);return;}if(!document.hidden)fiLoad();},10*60000);
+}
+const VIEWS={hoy:renderHoy,resumen:renderSummary,cuantitativo:renderScore,ciclo:renderCycle,catalizador:renderCatalyst,modelos:renderModels,distribucion:renderDorSec,graficos:renderCharts,carry:renderCarry,vol:renderVol,estacional:renderSeas,sectores:renderSectores,indicesfx:renderIndicesFx,posicion:renderPos,reportes:renderReports,tv:renderTV};
 let view=null;
 // Five groups in the header; the module bar below shows only the modules of the active group.
-const GROUPS={hoy:['hoy'],contexto:['resumen','cuantitativo','ciclo','graficos'],catalizadores:['catalizador','modelos'],mercado:['distribucion','posicion','carry','vol','estacional','sectores'],reportes:['reportes'],tv:['tv']};
+const GROUPS={hoy:['hoy'],contexto:['resumen','cuantitativo','ciclo','graficos'],catalizadores:['catalizador','modelos'],mercado:['distribucion','posicion','carry','vol','estacional','sectores','indicesfx'],reportes:['reportes'],tv:['tv']};
 const groupOf=id=>Object.keys(GROUPS).find(g=>GROUPS[g].includes(id))||'hoy';
 const lastIn=store.get('lastin',{});
 function syncGroups(id){
@@ -2722,7 +2825,7 @@ function renderReports(){
 // into one box behind a "¿Cómo funciona?" button next to the title. The box is rebuilt from the descriptions that
 // belong to what is on screen (active tab, active sub-view), so it follows the user's choices. Copies lose their ids
 // so that the code that fills the originals never hits a duplicate. Elements marked data-keep stay visible.
-const HOWSEC=['distribucion','carry','vol','estacional','sectores'];
+const HOWSEC=['distribucion','carry','vol','estacional','sectores','indicesfx'];
 const HOWSEL='.cap,.note,.mk-det,#vlWarnPanel';
 const HOWICON='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7h.01"></path></svg>';
 const howOpen={};

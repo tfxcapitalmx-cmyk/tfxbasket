@@ -6,7 +6,7 @@ Estado al 1 de diciembre de 2026. Este documento explica qué es la terminal, c�
 
 - **Qué es.** Una terminal web de inteligencia macro para operar divisas, con foco en Estados Unidos. Reúne en un solo lugar el pulso de la economía, los próximos datos que mueven el mercado, el posicionamiento de los fondos, la volatilidad y la estacionalidad, para tomar decisiones con contexto.
 - **Dónde está.** Producción: https://tfxmacrointelligence.pages.dev. Código y datos: https://github.com/tfxcapitalmx-cmyk/tfxbasket (rama `main`).
-- **Cómo se actualiza.** Sola. Ocho procesos automáticos en GitHub descargan los datos varias veces al día y los guardan en la carpeta `data/`; la página los lee en cuanto se publican. Solo unos pocos datos con licencia (ISM, Universidad de Michigan, Conference Board) se capturan a mano en `data/manual.json`.
+- **Cómo se actualiza.** Sola. Nueve procesos automáticos en GitHub descargan los datos varias veces al día y los guardan en la carpeta `data/`; la página los lee en cuanto se publican. Solo unos pocos datos con licencia (ISM, Universidad de Michigan, Conference Board) se capturan a mano en `data/manual.json`.
 - **Cómo se cambia.** Se pide el cambio a Claude Code en español; Claude trabaja en una rama, lo prueba en la computadora y abre un *pull request* (PR) en GitHub. Al fusionarlo en `main`, el sitio se publica solo en un minuto.
 - **Cuánto cuesta.** Nada: GitHub, Cloudflare Pages y cron-job.org en sus planes gratuitos. Lo único de pago es la suscripción de Claude de cada uno.
 
@@ -41,6 +41,7 @@ Seis grupos en el menú superior y catorce módulos.
 | Mercado | Carry | Dirección del swap de los 28 pares de divisas según las tasas de los bancos centrales; índices, VIX, metales y petróleo salen como «No aplica» (no hay diferencial de tasas) | Diario |
 | Mercado | Volatilidad | Movimiento esperado del S&P 500 según el VIX y su relación con el índice, y régimen de volatilidad (expansión, normal o contracción) de cada uno de los 35 instrumentos | Diario |
 | Mercado | Sectores | Tabla de 26 ETF de EE.UU. (sectores, mercados amplios e industrias) y gráfico de rendimiento normalizado por periodo | Cada 30 min en la sesión de NY |
+| Mercado | Índices FX | El índice de cada divisa (DXY, EXY, BXY, JXY, NXY, CXY, SXY, AXY): nivel, cambio, gráfico normalizado y tabla de fuerza por periodo | Diario |
 | Mercado | Estacionalidad | Comportamiento histórico de cada mes en los 35 instrumentos, con prueba estadística | Diario |
 | Reportes | Reportes | Biblioteca de reportes diarios, semanales y bancarios, con lector integrado | Al subir un archivo |
 | TV | TV | 12 canales en vivo (Bloomberg, Yahoo Finance, Schwab, Fox Business, Negocios TV, Reuters, Sky News, CNA, Euronews, DW, France 24, Al Jazeera) con notas y contexto de mercado | Cada 30 minutos |
@@ -56,7 +57,7 @@ Extras repartidos por la terminal: buscador rápido (Ctrl + K o la tecla «/»),
 ```
             GitHub (repositorio público tfxcapitalmx-cmyk/tfxbasket)
                  │
-   8 procesos automáticos (GitHub Actions) ── lanzados a la hora exacta por cron-job.org
+   9 procesos automáticos (GitHub Actions) ── lanzados a la hora exacta por cron-job.org
                  │  descargan, calculan y validan
                  ▼
           data/*.json en la rama main  ◄── data/manual.json (captura manual)
@@ -75,7 +76,7 @@ Extras repartidos por la terminal: buscador rápido (Ctrl + K o la tecla «/»),
 
 ```
 index.html            marcado de la página y arranque (descarga data/ y luego carga app.js)
-assets/app.js         toda la lógica y el dibujo de los 15 módulos
+assets/app.js         toda la lógica y el dibujo de los 16 módulos
 assets/app.css        estilos (marca TFX, temas claro/oscuro, celular, zoom al 85 %)
 data/                 los datos que lee la página (casi todos automáticos)
   manual.json           captura manual: ISM, UMich, LEI/CEI, tasas recientes
@@ -84,7 +85,7 @@ scripts/<fuente>/     un proceso por fuente: core.mjs (cálculo puro) + update.m
 scripts/dev/serve.mjs servidor local para probar antes de publicar
 scripts/dev/check-css.mjs  revisa que los estilos no tengan fragmentos sueltos
 scripts/markets/yahoo.mjs, backfill.mjs  velas de Yahoo (fechas y cierres de FX corregidos) e historial de los 10 pares que no venían en el archivo original
-.github/workflows/    los 8 procesos automáticos
+.github/workflows/    los 9 procesos automáticos
 reports/              biblioteca de reportes (entrada/, diarios/, semanales/, bancarios/)
 docs/                 documentación (esta guía, arquitectura, decisiones, historial)
 CLAUDE.md             instrucciones permanentes que Claude lee al abrir el proyecto
@@ -97,6 +98,7 @@ _headers, netlify.toml  configuración de hosting (Netlify queda congelado, no b
 |---|---|---|---|
 | Puntaje macro | `macro.yml` | Puntaje, curva, tarjetas, ciclo, gráficos, DoR macro, agenda del Catalizador y nowcast (`macro.json`, `charts.json`, `dist.json`, `calendar.json`, `nowcast.json`) | Lun–vie tras los datos de 8:30 y 10:00 NY y al cierre; también al editar `manual.json` |
 | Carry | `carry.yml` | Tasas de bancos centrales y swap por par (`carry.json`) | Lun–vie 11:00 NY |
+| Índice del dólar | `fxindex.yml` | DXY oficial para Índices FX (`fxindex.json`) | Lun–vie tras el cierre de NY |
 | Sectores | `sectors.yml` | Panel Sectores (`sectors.json`) | Cada 30 min en la sesión de NY |
 | Mercados | `markets.yml` | Velas diarias de los 35 instrumentos, Volatilidad y Estacionalidad (`mkt-live.json`, `vol.json`, `seas.json`) | Lun–vie tras el cierre de NY |
 | COT CFTC | `cot.yml` | Posicionamiento: 16 mercados del COT (`cot.json`) | Viernes 15:45 NY, con reintentos |
