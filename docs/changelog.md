@@ -207,3 +207,6 @@
 - Mensaje de error visible si los datos no cargan.
 - `netlify.toml` con revalidación de `/data` y cabeceras básicas.
 - Verificación: los 12 módulos producen exactamente el mismo texto y número de gráficos que producción; lectura/escritura de Excel probada; sin errores de consola.
+
+## 2026-12-16
+- La terminal se mudó a la plataforma (https://tfxmacrotrading.com/terminal, repo luisalberto290803/tfx-academy-plataforma, carpeta terminal/). `index.html` aquí solo redirige allá y el repo queda archivado. El código anterior sigue en la historia de git.
